@@ -26,6 +26,7 @@ FILES = {
     ".github/dependabot.yml",
     "Dockerfile",
     "DOCKER.md",
+    "examples/README.md",
     "compose.yaml",
     "tests/__init__.py",
     "tests/session.py",

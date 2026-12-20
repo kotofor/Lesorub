@@ -2,7 +2,9 @@ import hashlib
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -29,6 +31,24 @@ class ReleaseTest(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
         (self.root / HOOK).chmod(0o755)
+
+    def test_project_identity_and_version_match_in_sources_and_cli(self):
+        project = tomllib.loads((self.root / "pyproject.toml").read_text())["project"]
+        self.assertEqual(project["name"], "lesorub")
+        packages = tomllib.loads((self.root / "uv.lock").read_text())["package"]
+        versions = [pkg["version"] for pkg in packages if pkg["name"] == project["name"]]
+        self.assertEqual(versions, [project["version"]])
+        expected = f"Lesorub {project['version']}"
+        self.assertIn(f"**{expected}**", (self.root / "README.md").read_text(encoding="utf-8"))
+        db = self.root / "unused.sqlite3"
+        output = subprocess.check_output(
+            [sys.executable, "-B", "-m", "calllog", "--version"],
+            cwd=self.root,
+            env={**os.environ, "CDR_DB": str(db)},
+            text=True,
+        )
+        self.assertEqual(output.strip(), expected)
+        self.assertFalse(db.exists())
 
     def test_only_reviewed_files_and_no_platform_metadata(self):
         private_marker = os.urandom(32)

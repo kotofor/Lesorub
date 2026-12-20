@@ -1,3 +1,4 @@
 #!/bin/sh
+# Check the entire Lesorub index, including files added with git add -f.
 set -eu
 exec python3 -I -B tools/release.py --staged

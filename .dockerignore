@@ -1,4 +1,5 @@
-# Deny everything except the dependency manifests, runtime and two synthetic examples.
+# Lesorub builds only need the manifests, license, runtime and two synthetic examples.
+# Keep local databases, backups, .env and SSH profiles out of the build context.
 **
 !LICENSE
 !pyproject.toml

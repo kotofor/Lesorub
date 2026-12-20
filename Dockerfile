@@ -5,6 +5,8 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-python-downloads --no-build --no-cache
 
 FROM python:3.14-slim-trixie
+LABEL org.opencontainers.image.title="Lesorub" \
+      org.opencontainers.image.source="https://github.com/kotofor/Lesorub"
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-client tzdata \
     && rm -rf /var/lib/apt/lists/* \
@@ -21,9 +23,9 @@ WORKDIR /app
 COPY --from=dependencies /app/.venv /app/.venv
 COPY calllog/ ./calllog/
 COPY examples/cdr_Demo_01_202611240900_1 examples/cmr_Demo_01_202611240900_1 ./examples/
-COPY LICENSE ./
+COPY LICENSE pyproject.toml ./
 # COPY preserves host modes, including a private checkout made with umask 077.
-RUN chmod -R u=rwX,go=rX /app/calllog /app/examples /app/LICENSE
+RUN chmod -R u=rwX,go=rX /app/calllog /app/examples /app/LICENSE /app/pyproject.toml
 
 USER 10001:10001
 EXPOSE 8080

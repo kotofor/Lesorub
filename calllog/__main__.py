@@ -8,6 +8,7 @@ import sqlite3
 import sys
 import tempfile
 import threading
+import tomllib
 from contextlib import asynccontextmanager
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -25,8 +26,13 @@ def data_path(variable, filename):
     configured = os.environ.get(variable)
     if configured:
         return Path(configured).expanduser()
-    # Keep runtime data out of source checkouts and release archives.
-    root = Path.home() / ".local/share/cucm-calllog"
+    # Keep existing databases and inboxes together, even across a project rename.
+    share = Path.home() / ".local/share"
+    root = share / "cucm-calllog"
+    try:
+        root.lstat()
+    except FileNotFoundError:
+        root = share / "lesorub"
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     if root.is_symlink() or root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
         raise ValueError(f"Доступ к {root} должен быть только у владельца приложения (0700).")
@@ -120,6 +126,9 @@ def main():
     os.umask(0o077)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser(description="Lesorub — детализация вызовов Cisco Unified CM")
+    with (Path(__file__).resolve().parent.parent / "pyproject.toml").open("rb") as metadata:
+        version = tomllib.load(metadata)["project"]["version"]
+    parser.add_argument("--version", action="version", version=f"Lesorub {version}", help="показать версию")
     sub = parser.add_subparsers(dest="action", required=True)
     for action, help_text, port in (
         ("serve", "журнал и автоматический импорт", 8080),
@@ -153,7 +162,7 @@ def main():
         parser.error("Порт должен быть в диапазоне от 0 до 65535.")
     try:
         if args.action == "demo":
-            with tempfile.TemporaryDirectory(prefix="cucm-demo-") as tmp:
+            with tempfile.TemporaryDirectory(prefix="lesorub-demo-") as tmp:
                 db = Path(tmp) / "demo.sqlite3"
                 initialize(db)
                 import_file(db, SAMPLE)

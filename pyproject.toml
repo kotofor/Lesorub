@@ -2,7 +2,7 @@
 name = "lesorub"
 version = "0.4.0"
 license = "MIT"
-description = "Журнал детализации вызовов Cisco Unified CM"
+description = "Lesorub — журнал детализации вызовов Cisco Unified CM"
 requires-python = ">=3.14"
 dependencies = [
     "argon2-cffi>=25.1.0,<26",

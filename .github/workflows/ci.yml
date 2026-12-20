@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      COMPOSE_PROJECT_NAME: cucm-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      COMPOSE_PROJECT_NAME: lesorub-ci-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,9 +64,10 @@ jobs:
         run: |
           docker compose config --quiet
           # Reproduce the permissions of a clone created with umask 077.
-          chmod -R go-rwx calllog examples LICENSE
+          chmod -R go-rwx calllog examples LICENSE pyproject.toml
           docker compose build
           docker compose up --no-build --wait --wait-timeout 90
+          docker compose exec -T calllog /app/.venv/bin/python -m calllog --version
       - name: Check health and unauthenticated access without following redirects
         shell: bash
         run: |

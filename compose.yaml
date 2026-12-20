@@ -1,4 +1,5 @@
 services:
+  # Keep the service name stable for existing Lesorub installations and overrides.
   calllog:
     build: .
     user: "10001:10001"
@@ -39,4 +40,5 @@ services:
       retries: 4
 
 volumes:
+  # The journal, accounts and inbox share <Compose project>_data across upgrades.
   data:

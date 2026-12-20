@@ -20,7 +20,7 @@ class PrivacyTest(unittest.TestCase):
     def test_external_private_directory_and_explicit_settings(self):
         with patch.object(Path, "home", return_value=self.home), patch.dict(os.environ, {}, clear=True):
             path = data_path("CDR_DB", "calls.sqlite3")
-            self.assertTrue(path.is_relative_to(self.home))
+            self.assertEqual(path, self.home / ".local/share/lesorub/calls.sqlite3")
             self.assertEqual(path.parent.stat().st_mode & 0o777, 0o700)
             self.assertEqual(data_path("CDR_INBOX", "inbox").parent, path.parent)
             path.parent.chmod(0o755)
@@ -28,6 +28,21 @@ class PrivacyTest(unittest.TestCase):
                 data_path("CDR_DB", "calls.sqlite3")
             os.environ["CDR_DB"] = str(self.db)
             self.assertEqual(data_path("CDR_DB", "calls.sqlite3"), self.db)
+
+    def test_existing_standalone_installation_keeps_database_and_inbox(self):
+        legacy = self.home / ".local/share/cucm-calllog"
+        legacy.mkdir(parents=True, mode=0o700)
+        db = legacy / "calls.sqlite3"
+        initialize(db)
+        import_file(db, SAMPLE)
+        with patch.object(Path, "home", return_value=self.home), patch.dict(os.environ, {}, clear=True):
+            with connection(data_path("CDR_DB", "calls.sqlite3")) as conn:
+                self.assertEqual(conn.execute("SELECT COUNT(*) FROM calls").fetchone()[0], 10)
+            self.assertEqual(data_path("CDR_INBOX", "inbox"), legacy / "inbox")
+            self.assertFalse((legacy.parent / "lesorub").exists())
+            legacy.chmod(0o755)
+            with self.assertRaises(ValueError):
+                data_path("CDR_DB", "calls.sqlite3")
 
     def test_known_billing_secrets_are_redacted_before_storage(self):
         initialize(self.db)

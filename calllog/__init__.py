@@ -1,1 +1,1 @@
-"""Журнал детализации Cisco Unified Communications Manager."""
+"""Lesorub — журнал вызовов Cisco Unified Communications Manager."""
