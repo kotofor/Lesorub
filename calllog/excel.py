@@ -92,7 +92,7 @@ def write_workbook(output, rows, zone, number, direction, *, quality=False):
     """Write all calls to a seekable binary stream and rewind it for the HTTP response."""
     book = Workbook(write_only=True)
     book.properties.title = "Детализация вызовов"
-    book.properties.creator = "Журнал вызовов CUCM"
+    book.properties.creator = "Lesorub"
     columns = list(_columns(zone, number, quality))
     last_column = get_column_letter(len(columns))
     try:

@@ -1,5 +1,5 @@
 [project]
-name = "cucm-calllog"
+name = "lesorub"
 version = "0.4.0"
 license = "MIT"
 description = "Журнал детализации вызовов Cisco Unified CM"

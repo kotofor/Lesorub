@@ -1,4 +1,4 @@
-"""Build a source-only ZIP or inspect the exact contents of the Git index."""
+"""Build a Lesorub source ZIP or inspect the exact contents of the Git index."""
 
 import argparse
 import hashlib
@@ -11,6 +11,11 @@ ROOT = Path(__file__).resolve().parents[1]
 DEMO = {
     "examples/cdr_Demo_01_202611240900_1": "cb6a3cf288d2ff7b7f33d64d8bb78d282ab853de0e93972efe24eedab3ce534b",
     "examples/cmr_Demo_01_202611240900_1": "46dae6ec741e2e08ced5a31b1d8ba4377478eb17c6a2d94e89b1c5a652ce1e02",
+}
+# Only manually reviewed images of the synthetic demo may bypass text checks.
+SCREENSHOTS = {
+    "docs/screenshots/journal.png": "d57bde199fbfefe7ff8cebfbd08db71e7b3b49d152f7eaa7a2fc005e43c81d08",
+    "docs/screenshots/call-10.png": "233d312d089a2fb966debf5ff3167b8e3c89d858116dda1fda26a01bc56cb09b",
 }
 HOOK = ".githooks/pre-commit"
 # Deliberately enumerate files. Never recursively package directories with data.
@@ -34,6 +39,7 @@ FILES = {
     "uv.lock",
     "tools/release.py",
     *DEMO,
+    *SCREENSHOTS,
     *(
         "calllog/" + name + ".py"
         for name in (
@@ -108,8 +114,14 @@ def gitignore():
 
 
 def validate(name, data):
-    if name not in FILES or not data or len(data) > 1024**2 or b"\0" in data:
-        raise ValueError("Unexpected path, empty, oversized or binary file")
+    if name not in FILES or not data or len(data) > 1024**2:
+        raise ValueError("Unexpected path, empty or oversized file")
+    if name in SCREENSHOTS:
+        if not data.startswith(b"\x89PNG\r\n\x1a\n") or hashlib.sha256(data).hexdigest() != SCREENSHOTS[name]:
+            raise ValueError(f"Unreviewed or invalid demo screenshot: {name}")
+        return
+    if b"\0" in data:
+        raise ValueError("Unexpected binary file")
     text = data.decode("utf-8")
     if name == ".gitignore" and text != gitignore():
         raise ValueError("Regenerate .gitignore with --print-ignore")
@@ -158,7 +170,7 @@ def write_zip(files, output):
     # Constant paths, timestamps and modes. No machine-specific ZIP metadata.
     with ZipFile(output, "x") as archive:
         for name, data in sorted(files.items()):
-            info = ZipInfo("cucm-calllog/" + name)
+            info = ZipInfo("Lesorub/" + name)
             info.create_system = 3
             info.external_attr = (0o100755 if name == HOOK else 0o100644) << 16
             archive.writestr(info, data, compress_type=ZIP_DEFLATED)

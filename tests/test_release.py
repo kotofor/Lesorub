@@ -1,3 +1,4 @@
+import hashlib
 import os
 import shutil
 import subprocess
@@ -7,7 +8,17 @@ from pathlib import Path
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from tools.release import DEMO, FILES, HOOK, checked, staged_files, validate, working_files, write_zip
+from tools.release import (
+    DEMO,
+    FILES,
+    HOOK,
+    SCREENSHOTS,
+    checked,
+    staged_files,
+    validate,
+    working_files,
+    write_zip,
+)
 
 
 class ReleaseTest(unittest.TestCase):
@@ -27,13 +38,33 @@ class ReleaseTest(unittest.TestCase):
         out = self.root / "source.zip"
         write_zip(files, out)
         with ZipFile(out) as archive:
-            self.assertEqual(set(archive.namelist()), {"cucm-calllog/" + name for name in FILES})
+            self.assertEqual(set(archive.namelist()), {"Lesorub/" + name for name in FILES})
             for entry in archive.infolist():
                 self.assertFalse(entry.extra)
                 self.assertNotIn(private_marker, archive.read(entry))
                 self.assertEqual(archive.read(entry), files[entry.filename.split("/", 1)[1]])
         with self.assertRaises(FileExistsError):
             write_zip(files, out)
+
+    def test_only_reviewed_demo_screenshots_are_allowed(self):
+        self.assertEqual(set(SCREENSHOTS), {"docs/screenshots/journal.png", "docs/screenshots/call-10.png"})
+        readme = (self.root / "README.md").read_text(encoding="utf-8")
+        for name in SCREENSHOTS:
+            self.assertIn(f"]({name})", readme)
+            data = (self.root / name).read_bytes()
+            validate(name, data)
+            for path, content in (
+                (name, data + b"hidden metadata"),
+                ("docs/screenshots/extra.png", data),
+                ("README.md", data),
+            ):
+                with self.subTest(path=path), self.assertRaises(ValueError):
+                    validate(path, content)
+            with (
+                patch.dict(SCREENSHOTS, {name: hashlib.sha256(b"text").hexdigest()}),
+                self.assertRaises(ValueError),
+            ):
+                validate(name, b"text")
 
     def test_reject_modified_examples_links_and_private_values(self):
         for name in DEMO:
@@ -57,7 +88,14 @@ class ReleaseTest(unittest.TestCase):
                 subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True)
 
             git("init", "--quiet")
-            for name in ("local.xlsx", ".env", "examples/cdr_Extra", "tests/notes.py", "calllog/debug.log"):
+            for name in (
+                "local.xlsx",
+                ".env",
+                "examples/cdr_Extra",
+                "tests/notes.py",
+                "calllog/debug.log",
+                "docs/screenshots/private.png",
+            ):
                 (self.root / name).write_bytes(b"local only")
             git("add", ".")
             self.assertEqual(checked(staged_files(self.root)), checked(working_files(self.root)))

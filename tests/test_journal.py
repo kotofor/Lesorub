@@ -39,6 +39,8 @@ class JournalTest(unittest.TestCase):
 
     def test_http_routes_and_private_content(self):
         response = self.client.get("/")
+        self.assertIn("<title>Журнал вызовов · Lesorub</title>", response.text)
+        self.assertIn("Lesorub</a>", response.text)
         self.assertIn("Ожидаем первую выгрузку", response.text)
         self.assertEqual(response.headers["cache-control"], "no-store")
         self.assertEqual(response.headers["referrer-policy"], "no-referrer")

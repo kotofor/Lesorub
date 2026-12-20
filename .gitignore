@@ -5,6 +5,8 @@
 !/.github/workflows/
 !/calllog/
 !/calllog/assets/
+!/docs/
+!/docs/screenshots/
 !/examples/
 !/tests/
 !/tools/
@@ -45,6 +47,8 @@
 !/calllog/uploads.py
 !/calllog/web.py
 !/compose.yaml
+!/docs/screenshots/call-10.png
+!/docs/screenshots/journal.png
 !/examples/cdr_Demo_01_202611240900_1
 !/examples/cmr_Demo_01_202611240900_1
 !/pyproject.toml

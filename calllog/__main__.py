@@ -119,7 +119,7 @@ def manage_users(db, args):
 def main():
     os.umask(0o077)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    parser = argparse.ArgumentParser(description="Детализация вызовов Cisco Unified CM")
+    parser = argparse.ArgumentParser(description="Lesorub — детализация вызовов Cisco Unified CM")
     sub = parser.add_subparsers(dest="action", required=True)
     for action, help_text, port in (
         ("serve", "журнал и автоматический импорт", 8080),

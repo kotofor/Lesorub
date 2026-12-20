@@ -43,7 +43,9 @@ class ExcelTest(unittest.TestCase):
             dict(CALL, connected=0, duration=0, has_connect_field=False),
             dict(CALL, connected=0, has_connect_field=False),
         ]
-        sheet = self.book(iter(rows), "0100").active
+        book = self.book(iter(rows), "0100")
+        self.assertEqual(book.properties.creator, "Lesorub")
+        sheet = book.active
         self.assertEqual(sheet.freeze_panes, "A2")
         self.assertEqual(sheet.auto_filter.ref, "A1:L6")
         self.assertIn("Europe/Moscow", sheet["A1"].value)
