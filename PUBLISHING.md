@@ -24,7 +24,7 @@ uv sync --locked
 git init -b main
 chmod +x .githooks/pre-commit
 git config --local core.hooksPath .githooks
-git add -- .gitattributes .gitignore .githooks LICENSE README.md SECURITY.md PUBLISHING.md pyproject.toml uv.lock calllog examples tests tools
+git add -- .gitattributes .gitignore .githooks .github .dockerignore Dockerfile compose.yaml DOCKER.md LICENSE README.md SECURITY.md PUBLISHING.md pyproject.toml uv.lock calllog examples tests tools
 python3 -I tools/release.py --staged
 git diff --cached --stat
 git diff --cached
