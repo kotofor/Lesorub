@@ -1,15 +1,18 @@
 import argparse
 import asyncio
+import getpass
 import logging
 import os
 import re
 import sqlite3
+import sys
 import tempfile
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from .auth import add_user, change_password, delete_user, list_users
 from .collector import Scan, SftpSource, scan
 from .store import DEFAULT_COLLECTION, import_file, initialize
 
@@ -30,10 +33,12 @@ def data_path(variable, filename):
     return root / filename
 
 
-def build_app(db, zone, pattern, inbox=None, remote=None, interval=30):
+def build_app(db, zone, pattern, inbox=None, remote=None, interval=30, *, demo=False):
     from .web import Journal, create_app
 
-    journal = Journal(db, zone, pattern, demo=inbox is None)
+    if demo and (inbox is not None or remote is not None):
+        raise ValueError("В деморежиме сбор файлов недоступен.")
+    journal = Journal(db, zone, pattern, demo=demo)
 
     def collect(stop):
         while not stop.is_set():
@@ -62,11 +67,11 @@ def build_app(db, zone, pattern, inbox=None, remote=None, interval=30):
     return create_app(journal, lifespan=lifespan)
 
 
-def serve(db, zone, pattern, port, inbox=None, remote=None, interval=30):
+def serve(db, zone, pattern, port, inbox=None, remote=None, interval=30, *, host="127.0.0.1", demo=False):
     try:
         import uvicorn
 
-        app = build_app(db, zone, pattern, inbox, remote, interval)
+        app = build_app(db, zone, pattern, inbox, remote, interval, demo=demo)
     except ModuleNotFoundError as exc:
         raise ValueError(
             f"Модуль {exc.name} не найден. Используйте .venv/bin/python вместо системного Python. "
@@ -76,7 +81,7 @@ def serve(db, zone, pattern, port, inbox=None, remote=None, interval=30):
     # Query strings contain phone numbers. Keep the listener private and access logging disabled.
     uvicorn.run(
         app,
-        host="127.0.0.1",
+        host=host,
         port=port,
         workers=1,
         lifespan="on",
@@ -90,6 +95,27 @@ def serve(db, zone, pattern, port, inbox=None, remote=None, interval=30):
     )
 
 
+def manage_users(db, args):
+    if args.action == "list-users":
+        for name in list_users(db):
+            print(name)
+    elif args.action == "delete-user":
+        delete_user(db, args.login)
+        print("Пользователь удалён. Сеансы завершены.")
+    else:
+        if not sys.stdin.isatty():
+            raise ValueError("Для ввода пароля нужен интерактивный терминал.")
+        password = getpass.getpass("Пароль (15–256 символов): ")
+        if password != getpass.getpass("Повторите пароль: "):
+            raise ValueError("Пароли не совпадают.")
+        if args.action == "add-user":
+            add_user(db, args.login, password)
+            print("Пользователь создан.")
+        else:
+            change_password(db, args.login, password)
+            print("Пароль изменён. Сеансы завершены.")
+
+
 def main():
     os.umask(0o077)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -99,7 +125,22 @@ def main():
         ("serve", "журнал и автоматический импорт", 8080),
         ("demo", "журнал с учебными данными", 8081),
     ):
-        sub.add_parser(action, help=help_text).add_argument("--port", type=int, default=port)
+        command = sub.add_parser(action, help=help_text)
+        command.add_argument("--port", type=int, default=port)
+        if action == "serve":
+            command.add_argument(
+                "--host",
+                choices=("127.0.0.1", "0.0.0.0"),
+                default="127.0.0.1",
+                help="0.0.0.0 только внутри изолированного контейнера",
+            )
+    for action, description in (
+        ("add-user", "создать пользователя"),
+        ("passwd", "сменить пароль и завершить сеансы"),
+        ("delete-user", "удалить пользователя и завершить сеансы"),
+    ):
+        sub.add_parser(action, help=description).add_argument("login")
+    sub.add_parser("list-users", help="список пользователей")
     sub.add_parser("scan", help="один проход по настроенным источникам")
     importer = sub.add_parser("import-file", help="импорт завершённых файлов CDR, CMR и архивных отчётов")
     importer.add_argument("files", type=Path, nargs="+")
@@ -117,10 +158,13 @@ def main():
                 initialize(db)
                 import_file(db, SAMPLE)
                 import_file(db, SAMPLE_CMR)
-                serve(db, ZoneInfo("Europe/Moscow"), re.compile("[0-9]{4}"), args.port)
+                serve(db, ZoneInfo("Europe/Moscow"), re.compile("[0-9]{4}"), args.port, demo=True)
             return 0
         db = data_path("CDR_DB", "calls.sqlite3")
         initialize(db)
+        if args.action in {"list-users", "add-user", "passwd", "delete-user"}:
+            manage_users(db, args)
+            return 0
         if args.action == "import-file":
             report = Scan()
             collection = args.collection.strip()
@@ -144,7 +188,7 @@ def main():
                     raise ValueError("Укажите допустимое число секунд для CDR_INTERVAL")
                 zone = ZoneInfo(os.environ.get("CDR_TIMEZONE", "Europe/Moscow"))
                 pattern = re.compile(os.environ.get("CDR_INTERNAL_PATTERN", "[0-9]{4}"))
-                serve(db, zone, pattern, args.port, inbox, remote, interval)
+                serve(db, zone, pattern, args.port, inbox, remote, interval, host=args.host)
                 return 0
             report = scan(db, inbox, remote)
         LOG.info(

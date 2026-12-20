@@ -9,10 +9,10 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from openpyxl import load_workbook
-from starlette.testclient import TestClient
 
 from calllog.__main__ import build_app
 from calllog.store import connection, initialize
+from tests.session import logged_in
 
 SOURCE = "Офис + филиал & склад"
 DAY = "2026-11-24"
@@ -45,9 +45,7 @@ class ExportHTTPTest(unittest.TestCase):
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0)""",
                 [(i, str(i), start + seconds, *fields) for i, (seconds, *fields) in enumerate(calls, 1)],
             )
-        self.client = self.enterContext(
-            TestClient(build_app(db, zone, re.compile("[0-9]{4}")), base_url="http://localhost")
-        )
+        self.client = self.enterContext(logged_in(build_app(db, zone, re.compile("[0-9]{4}")), db))
 
     def download(self, path="/export.xlsx", **params):
         response = self.client.get(path, params=params or None)

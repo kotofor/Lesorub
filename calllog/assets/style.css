@@ -70,6 +70,17 @@ input, select, button { font: inherit; border-radius: 6px; min-height: 42px; }
 input, select { min-width: 0; width: 100%; padding: 8px 10px; color: inherit; border: 1px solid #adbfba; background: #fff; font-size: 15px; font-weight: 400; }
 button { border: 0; padding: 0 20px; background: var(--accent); color: white; font-weight: 650; cursor: pointer; }
 button:hover { background: #005347; }
+.account, .login-title { display: flex; align-items: center; gap: 12px; }
+.account { font-size: 14px; color: var(--muted); min-width: 0; }
+.account span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account button { min-height: 34px; padding: 5px 12px; background: #e2f0ec; color: var(--accent); }
+.account button:hover { background: #d3ebe5; }
+.login { width: min(440px, 100%); margin: clamp(32px, 9vh, 108px) auto; padding: clamp(20px, 4vw, 36px); }
+.login h1 { font-size: 29px; }
+.login > p { font-size: 14px; line-height: 1.5; color: var(--muted); margin-top: 12px; }
+.login form { display: grid; gap: 19px; margin-block: 27px 22px; }
+.login .error { margin: 0; }
+.login .login-note { border-block-start: 1px solid var(--border); padding-top: 18px; font-size: 13px; }
 :focus-visible { outline: 3px solid #439a91; outline-offset: 2px; }
 .error, .notice { margin-top: 14px; color: #8a3c22; font-size: 14px; }
 .filters + .empty { margin-top: 24px; }

@@ -16,6 +16,14 @@ HOOK = ".githooks/pre-commit"
 # Deliberately enumerate files. Never recursively package directories with data.
 FILES = {
     ".gitignore",
+    ".dockerignore",
+    ".github/workflows/ci.yml",
+    ".github/dependabot.yml",
+    "Dockerfile",
+    "DOCKER.md",
+    "compose.yaml",
+    "tests/__init__.py",
+    "tests/session.py",
     ".gitattributes",
     HOOK,
     "LICENSE",
@@ -31,6 +39,8 @@ FILES = {
         for name in (
             "__init__",
             "__main__",
+            "access",
+            "auth",
             "cisco",
             "collector",
             "details",
@@ -52,6 +62,7 @@ FILES = {
             "detail.html",
             "import.html",
             "journal.html",
+            "login.html",
             "pager.html",
             "quality.html",
             "style.css",
@@ -60,6 +71,8 @@ FILES = {
     *(
         "tests/test_" + name + ".py"
         for name in (
+            "accounts",
+            "access",
             "cisco",
             "cmr_collection",
             "cmr_formats",

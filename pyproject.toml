@@ -1,10 +1,11 @@
 [project]
 name = "cucm-calllog"
-version = "0.3.0"
+version = "0.4.0"
 license = "MIT"
 description = "Журнал детализации вызовов Cisco Unified CM"
 requires-python = ">=3.14"
 dependencies = [
+    "argon2-cffi>=25.1.0,<26",
     "defusedxml>=0.7.1,<1",
     "jinja2>=3.1.6,<4",
     "openpyxl>=3.1.5,<4",

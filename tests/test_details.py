@@ -7,10 +7,9 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
-from starlette.testclient import TestClient
-
 from calllog.__main__ import SAMPLE, build_app
 from calllog.store import connection, import_file, initialize
+from tests.session import logged_in
 
 
 class CallDetailsTest(unittest.TestCase):
@@ -20,7 +19,7 @@ class CallDetailsTest(unittest.TestCase):
         initialize(self.db)
         import_file(self.db, SAMPLE, collection="Тест & архив")
         app = build_app(self.db, ZoneInfo("Europe/Moscow"), re.compile("[0-9]{4}"))
-        self.client = self.enterContext(TestClient(app, base_url="http://localhost"))
+        self.client = self.enterContext(logged_in(app, self.db))
 
     def test_details_preserve_page_filters_overview_and_position(self):
         with connection(self.db) as conn, conn:

@@ -1,0 +1,79 @@
+name: CI
+
+"on":
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "23 4 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          python-version: ${{ matrix.python }}
+          enable-cache: false
+      - name: Verify the release file list and synthetic examples
+        run: python3 -I -B tools/release.py --staged
+      - name: Verify lockfile and install pinned packages
+        run: |
+          uv lock --check
+          uv sync --locked
+      - name: Check code and formatting
+        run: |
+          .venv/bin/ruff check calllog tests tools
+          .venv/bin/ruff format --check calllog tests tools
+      - name: Run tests
+        run: .venv/bin/python -W error -m unittest discover -s tests -q
+      - name: Audit locked dependencies
+        if: matrix.python == '3.15'
+        run: uv audit --locked
+
+  compose:
+    name: Docker Compose
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: cucm-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate, build and start with an empty volume
+        run: |
+          docker compose config --quiet
+          docker compose build
+          docker compose up --no-build --wait --wait-timeout 90
+      - name: Check health and unauthenticated access without following redirects
+        shell: bash
+        run: |
+          status() {
+            curl --silent --show-error --max-time 10 --output /dev/null \
+              --write-out '%{http_code}' "http://127.0.0.1:8080$1"
+          }
+          test "$(status /healthz)" = 200
+          test "$(status /)" = 303
+      - name: Remove the disposable CI project
+        if: always()
+        run: docker compose down --volumes

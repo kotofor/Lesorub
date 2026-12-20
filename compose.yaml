@@ -1,0 +1,42 @@
+services:
+  calllog:
+    build: .
+    user: "10001:10001"
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 60s
+    ports:
+      - target: 8080
+        published: "${CALLLOG_PORT:-8080}"
+        host_ip: "127.0.0.1"
+    volumes:
+      - data:/data
+    environment:
+      CDR_SECURE_COOKIE: "${CDR_SECURE_COOKIE:-0}"
+      CDR_ALLOWED_HOSTS: "${CDR_ALLOWED_HOSTS:-}"
+      CDR_TIMEZONE: "${CDR_TIMEZONE:-Europe/Moscow}"
+      CDR_INTERVAL: "${CDR_INTERVAL:-30}"
+      CDR_INTERNAL_PATTERN:
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=512m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - /app/.venv/bin/python
+        - -c
+        - |
+          from http.client import HTTPConnection
+          conn = HTTPConnection("127.0.0.1", 8080, timeout=3)
+          conn.request("GET", "/healthz")
+          raise SystemExit(conn.getresponse().status != 200)
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 4
+
+volumes:
+  data:

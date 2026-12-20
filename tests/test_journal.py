@@ -14,11 +14,11 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from openpyxl import Workbook
-from starlette.testclient import TestClient
 
 from calllog.__main__ import SAMPLE, build_app
 from calllog.collector import SftpSource, scan
 from calllog.store import InvalidCDR, connection, file_stamp, import_file, initialize
+from tests.session import logged_in
 
 
 class JournalTest(unittest.TestCase):
@@ -31,7 +31,7 @@ class JournalTest(unittest.TestCase):
         self.inbox = self.root / "inbox"
         self.inbox.mkdir()
         app = build_app(self.db, ZoneInfo("Europe/Moscow"), re.compile("[0-9]{4}"))
-        self.client = self.enterContext(TestClient(app, base_url="http://localhost"))
+        self.client = self.enterContext(logged_in(app, self.db))
 
     def page(self, query):
         response = self.client.get("/?" + query)
@@ -202,7 +202,7 @@ class JournalTest(unittest.TestCase):
         with (
             patch("calllog.__main__.scan", unreliable_scan),
             self.assertLogs("calllog", level="ERROR") as logs,
-            TestClient(app, base_url="http://localhost") as client,
+            logged_in(app, self.db) as client,
         ):
             self.assertTrue(imported.wait(5))
             self.assertIn("Найдено записей: 10<", client.get("/").text)

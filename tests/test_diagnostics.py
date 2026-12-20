@@ -8,11 +8,11 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from openpyxl import load_workbook
-from starlette.testclient import TestClient
 
 from calllog.__main__ import SAMPLE, SAMPLE_CMR, build_app
 from calllog.diagnostics import reports_for_call
 from calllog.store import InvalidCDR, connection, import_file, initialize
+from tests.session import logged_in
 
 
 class DiagnosticTest(unittest.TestCase):
@@ -21,9 +21,9 @@ class DiagnosticTest(unittest.TestCase):
         self.db = self.root / "calls.db"
         initialize(self.db)
         self.client = self.enterContext(
-            TestClient(
+            logged_in(
                 build_app(self.db, ZoneInfo("Europe/Moscow"), re.compile("[0-9]{4}")),
-                base_url="http://localhost",
+                self.db,
             )
         )
 

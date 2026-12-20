@@ -1,5 +1,4 @@
-import secrets
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from functools import partial
 from pathlib import Path
@@ -12,10 +11,12 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoes
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
+from starlette.middleware import Middleware
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, PlainTextResponse, Response, StreamingResponse
 from starlette.routing import Route
 
+from .access import HEADERS, Access, SessionGate, health
 from .details import call_details
 from .diagnostics import reports_for_call
 from .excel import write_workbook
@@ -35,12 +36,6 @@ TEMPLATES = Environment(
 )
 CSS = (ASSETS / "style.css").read_bytes()
 DIRECTIONS = {"all": "Все направления", "in": "Входящие", "out": "Исходящие"}
-HEADERS = {
-    "Cache-Control": "no-store",
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
-    "Content-Security-Policy": "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-}
 
 
 def date_bound(value, zone, *, inclusive_end=False):
@@ -146,19 +141,20 @@ class Journal:
     pattern: Pattern[str]
     demo: bool = False
     scan_errors: bool = False
-    upload_token: str = field(default_factory=secrets.token_urlsafe, repr=False)
 
     async def upload(self, request: Request) -> HTMLResponse:
         collection = request.query_params.get("collection") or DEFAULT_COLLECTION
         results = []
         if request.method == "POST":
-            collection, results = await receive_files(request, self.db, self.upload_token)
+            collection, results = await receive_files(request, self.db, request.state.csrf)
         names, sources = await run_in_threadpool(import_overview, self.db)
         html = TEMPLATES.get_template("import.html").render(
             demo=self.demo,
+            user=request.state.user,
+            csrf=request.state.csrf,
             zone=self.zone.key,
             collection=collection,
-            token=self.upload_token,
+            token=request.state.csrf,
             results=results,
             names=names,
             sources=sources,
@@ -241,6 +237,8 @@ class Journal:
             row=row,
             can_match=bool(can_match),
             demo=self.demo,
+            user=request.state.user,
+            csrf=request.state.csrf,
             zone=self.zone.key,
             back_url=f"/{back_query}#call-{row['id']}",
             duration_text=duration_text,
@@ -276,6 +274,8 @@ class Journal:
 
         html = TEMPLATES.get_template("journal.html").render(
             demo=self.demo,
+            user=request.state.user,
+            csrf=request.state.csrf,
             zone=self.zone.key,
             scan_errors=self.scan_errors,
             updated=local_time(last) if last is not None else None,
@@ -318,9 +318,13 @@ async def http_error(request: Request, exc: HTTPException) -> Response:
 
 def create_app(journal: Journal, lifespan=None) -> Starlette:
     # Sync handlers run in Starlette's bounded worker pool, each with its own SQLite connection.
+    access = Access(journal, TEMPLATES)
     return Starlette(
-        middleware=[host_middleware()],
+        middleware=[host_middleware(), Middleware(SessionGate, access=access)],
         routes=[
+            Route("/healthz", health),
+            Route("/login", access.login, methods=["GET", "POST"]),
+            Route("/logout", access.logout, methods=["POST"]),
             Route("/", journal.index),
             Route("/import", journal.upload, methods=["GET", "POST"]),
             Route("/export.xlsx", journal.export),

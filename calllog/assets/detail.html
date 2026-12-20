@@ -73,10 +73,10 @@
             </dl>
           {% else %}
             <p>В записи нет измерений потерь пакетов, джиттера и задержки.</p>
-            {% if can_match %}
+            {% if not demo and can_match %}
               <p>Для вызова пока нет совпадающей диагностической записи Cisco (CMR).</p>
               <p><a href="/import?{{ {'collection': row.collection}|urlencode }}">Загрузить CMR для этого источника →</a></p>
-            {% else %}
+            {% elif not demo %}
               <p>В этой выгрузке не хватает идентификаторов CUCM для сопоставления. Понадобятся исходные файлы CDR и CMR.</p>
               <p><a href="/import">Импорт CDR и CMR →</a></p>
             {% endif %}

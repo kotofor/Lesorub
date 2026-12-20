@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
+from .auth import initialize_auth
 from .diagnostics import index_call, initialize_diagnostics, reconcile, store_cmr
 from .formats import CallRecord, CmrRecord, InvalidCDR, parse_file
 from .quality import loss_percent, report_grade
@@ -78,6 +79,7 @@ def initialize(db):
                 if "reader_version" not in {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}:
                     conn.execute(f"ALTER TABLE {table} ADD COLUMN reader_version INTEGER NOT NULL DEFAULT 1")
             initialize_diagnostics(conn)
+            initialize_auth(conn)
 
 
 class FileChanged(Exception):

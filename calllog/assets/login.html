@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Вход в журнал{% endblock %}
+{% block content %}
+  <section class="panel login">
+    <div class="login-title">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <h1>Вход в журнал</h1>
+    </div>
+    <p>Детализация вызовов Cisco Unified CM</p>
+    <form method="post" action="/login">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Логин
+        <input name="username" maxlength="64" required autocomplete="username" autocapitalize="off" spellcheck="false" autofocus>
+      </label>
+      <label>Пароль
+        <input type="password" name="password" required autocomplete="current-password">
+      </label>
+      {% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+      <button type="submit">Войти</button>
+    </form>
+    <p class="login-note">За доступом или сменой пароля обратитесь к администратору журнала.</p>
+  </section>
+{% endblock %}
+{% block footer %}Доступ по учётной записи{% endblock %}

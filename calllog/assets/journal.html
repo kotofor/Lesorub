@@ -8,7 +8,7 @@
         {% if names %}
           <a class="overview-link" href="{{ overview_url }}" aria-expanded="{{ 'true' if overview else 'false' }}">{{ 'Скрыть источники' if overview else 'Данные в журнале' }}</a>
         {% endif %}
-        <a class="import-link" href="/import{% if filters.collection %}?{{ {'collection': filters.collection}|urlencode }}{% endif %}">Импорт CDR и CMR</a>
+        {% if not demo %}<a class="import-link" href="/import{% if filters.collection %}?{{ {'collection': filters.collection}|urlencode }}{% endif %}">Импорт CDR и CMR</a>{% endif %}
       </nav>
     </div>
     {% if overview %}

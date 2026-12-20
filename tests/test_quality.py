@@ -11,10 +11,10 @@ from urllib.parse import parse_qsl, urlsplit
 from zoneinfo import ZoneInfo
 
 from openpyxl import load_workbook
-from starlette.testclient import TestClient
 
 from calllog.__main__ import SAMPLE, SAMPLE_CMR, build_app
 from calllog.store import DEFAULT_COLLECTION, import_file, initialize
+from tests.session import logged_in
 
 
 class QualityTest(unittest.TestCase):
@@ -24,7 +24,7 @@ class QualityTest(unittest.TestCase):
         initialize(self.db)
         import_file(self.db, SAMPLE)
         app = build_app(self.db, ZoneInfo("Europe/Moscow"), re.compile("[0-9]{4}"))
-        self.client = self.enterContext(TestClient(app, base_url="http://localhost"))
+        self.client = self.enterContext(logged_in(app, self.db))
 
     def measurements(self, *rows):
         # Demo CDRs use global IDs 10001…10010, with two successive leg IDs per call.
