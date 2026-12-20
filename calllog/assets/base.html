@@ -1,0 +1,29 @@
+{% macro status_badge(row) -%}
+  {% set style, status = call_status(row) %}
+  <span class="status{% if style %} {{ style }}{% endif %}">{{ status }}</span>
+{%- endmacro %}
+{% macro quality_badge(level) -%}
+  <span class="grade grade-{{ level.key }}">{{ level.label }}</span>
+{%- endmacro %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · Детализация CUCM</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="mast"><div class="wrap mast-inner">
+    <a class="brand" href="/"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Детализация</a>
+    <span class="platform">Cisco Unified CM</span>
+  </div></header>
+  <main class="wrap">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="wrap">
+    <span>{% block footer %}{% endblock %}</span>
+    <span>Часовой пояс · {{ zone }}</span>
+  </footer>
+</body>
+</html>

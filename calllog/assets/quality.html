@@ -1,0 +1,43 @@
+<section class="quality" aria-label="Качество связи">
+  <div class="section-head">
+    <h2>Качество связи</h2>
+    <span class="count">Записей CMR: {{ cmrs|length }}</span>
+  </div>
+  <div class="measurements">
+    {% for report in cmrs %}
+      <article class="panel measurement">
+        <div class="measurement-head">
+          <h3>{{ report.side }}</h3>
+          {{ quality_badge(report.level) }}
+          {% if report.reported %}<time datetime="{{ report.reported.isoformat() }}">{{ report.reported.strftime('%d.%m.%Y %H:%M:%S') }}</time>{% endif %}
+        </div>
+        <div class="device">{{ [report.number, report.device]|select|join(' · ') or 'Устройство не указано' }}</div>
+        <dl class="metrics">
+          <div class="reading-{{ report.colors[0] }}">
+            <dt>Потеряно пакетов</dt>
+            <dd>{{ report.lost if report.lost is not none else '—' }}{% if report.ratio %} <span>{{ report.ratio }}</span>{% endif %}</dd>
+          </div>
+          <div class="reading-{{ report.colors[1] }}"><dt>Джиттер</dt><dd>{% if report.jitter is not none %}{{ report.jitter }} мс{% else %}—{% endif %}</dd></div>
+          <div class="reading-{{ report.colors[2] }}"><dt>Задержка</dt><dd>{% if report.latency is not none %}{{ report.latency }} мс{% else %}—{% endif %}</dd></div>
+        </dl>
+        <div class="packets">
+          <span>Принято пакетов <b>{{ report.received if report.received is not none else '—' }}</b></span>
+          <span>Отправлено <b>{{ report.sent if report.sent is not none else '—' }}</b></span>
+        </div>
+        {% if report.lost is not none and report.lost < 0 %}
+          <p class="note">Отрицательный счётчик возможен при получении дубликатов. Процент потерь не рассчитан.</p>
+        {% endif %}
+        <details class="raw-fields">
+          <summary>Поля CMR{% if report.leg %} · участок {{ report.leg }}{% endif %}</summary>
+          <dl>
+            <div><dt>Файл</dt><dd>{{ report.filename }}</dd></div>
+            {% for name, value in report.fields %}
+              <div><dt>{{ name }}</dt><dd>{{ value or '—' }}</dd></div>
+            {% endfor %}
+          </dl>
+        </details>
+      </article>
+    {% endfor %}
+  </div>
+  <p class="note">Каждое устройство сообщает свои показатели. Доля потерь рассчитана от суммы принятых и потерянных пакетов. Прочерк означает отсутствие данных. Ноль может быть значением по умолчанию в CUCM.</p>
+</section>

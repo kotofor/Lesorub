@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Импорт CDR и CMR{% endblock %}
+{% block content %}
+    <div class="detail-nav">
+      <a href="/">← К журналу вызовов</a>
+      {% if demo %}<span class="demo">Демонстрационные данные</span>{% endif %}
+    </div>
+    <div class="detail-heading"><h1>Импорт CDR и CMR</h1></div>
+    <div class="detail-grid">
+      <form class="panel info upload" action="/import" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="token" value="{{ token }}">
+        <datalist id="sources">
+          <option value="{{ default }}"></option>
+          {% for name in names if name != default %}<option value="{{ name }}"></option>{% endfor %}
+        </datalist>
+        <label>Источник данных
+          <input type="text" name="collection" list="sources" value="{{ collection }}" maxlength="255" required>
+        </label>
+        <p>Выберите существующий источник или введите название нового. Для CDR и CMR одного вызова укажите один и тот же источник.</p>
+        <label>Файлы Cisco
+          <input type="file" name="files" multiple required>
+        </label>
+        <p>Текстовые выгрузки CUCM, включая файлы без расширения. До {{ max_files }} файлов и {{ max_mib }} МБ за одну загрузку.</p>
+        <button type="submit">Импортировать</button>
+      </form>
+      <section class="panel info">
+        <h2>Как связать записи</h2>
+        <p><b>CDR</b> добавляет вызов в журнал. <b>CMR</b> содержит измерения качества связи со стороны устройства.</p>
+        <p>Файлы можно загрузить вместе или по очереди. Если CMR поступит раньше, портал сохранит его и проверит связь после появления CDR.</p>
+        <p>Повторная загрузка не добавит дубликатов.</p>
+        {% if demo %}<p>Это учебный журнал. При остановке его данные удалятся.</p>{% endif %}
+      </section>
+    </div>
+    {% if results %}
+      <section class="panel info receipt" aria-live="polite">
+        <h2>Результат загрузки</h2>
+        <ul>
+          {% for result in results %}
+            <li>
+              <strong>{{ result.name }}</strong>
+              {% if result.error %}<span class="error">{{ result.error }}</span>
+              {% elif result.counts.cmrs %}<span>Добавлено CMR: {{ result.counts.cmrs }}</span>
+              {% elif result.counts.calls %}<span>Добавлено вызовов: {{ result.counts.calls }}</span>
+              {% else %}<span>Новых записей нет</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+        <a href="/?{{ {'collection': collection}|urlencode }}">Открыть журнал источника →</a>
+      </section>
+    {% endif %}
+    {% if sources %}
+      <div class="section-head"><h2>Сопоставление CMR по источникам</h2></div>
+      <div class="panel">
+        <table aria-label="Сопоставление CMR">
+          <thead><tr>
+            <th>Источник</th><th>Всего CMR</th><th>Сопоставлено</th>
+            <th>Без совпадения</th><th>Неоднозначно</th><th>Вызовы с CMR</th>
+          </tr></thead>
+          <tbody>
+            {% for source in sources %}
+              <tr>
+                <td data-label="Источник">{{ source.collection }}</td>
+                <td data-label="Всего CMR">{{ source.total }}</td>
+                <td data-label="Сопоставлено">{{ source.matched }}</td>
+                <td data-label="Без совпадения">{{ source.total - source.matched - source.ambiguous }}</td>
+                <td data-label="Неоднозначно">{{ source.ambiguous }}</td>
+                <td data-label="Вызовы с CMR">
+                  {% if source.calls %}<a href="/?{{ {'collection': source.collection, 'cmr': 1}|urlencode }}">{{ source.calls }} →</a>{% else %}0{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="note import-note">Если подходят несколько вызовов, измерения остаются без привязки. Для одного вызова может быть несколько CMR.</p>
+    {% endif %}
+{% endblock %}
+{% block footer %}<a href="/">← К журналу вызовов</a>{% endblock %}

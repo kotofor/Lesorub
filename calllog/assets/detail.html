@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Вызов № {{ row.id }}{% endblock %}
+{% block content %}
+    <div class="detail-nav">
+      <a href="{{ back_url }}">← К журналу вызовов</a>
+      {% if demo %}<span class="demo">Демонстрационные данные</span>{% endif %}
+    </div>
+    <div class="detail-heading">
+      <h1>Вызов № {{ row.id }}</h1>
+      {{ status_badge(row) }}
+      <span class="detail-source">{{ row.collection }}</span>
+    </div>
+    <section class="panel summary" aria-label="Сведения о вызове">
+      <dl class="facts parties">
+        {% for role, number, partition in parties %}
+          <div>
+            <dt>{{ role }}</dt>
+            <dd>{{ number or '—' }}{% if partition %}<span class="secondary">Раздел · {{ partition }}</span>{% endif %}</dd>
+          </div>
+        {% endfor %}
+      </dl>
+      <dl class="facts timing">
+        {% for label, moment in [('Начало вызова', started), ('Соединение', connected), ('Завершение', ended)] %}
+          <div>
+            <dt>{{ label }}</dt>
+            <dd>
+              {% if moment %}
+                <time datetime="{{ moment.isoformat() }}">{{ moment.strftime('%H:%M:%S') }}<span class="secondary">{{ moment.strftime('%d.%m.%Y') }}</span></time>
+              {% elif label == 'Соединение' and row.has_connect_field %}
+                Без ответа
+              {% else %}
+                Нет данных
+              {% endif %}
+            </dd>
+          </div>
+        {% endfor %}
+        <div>
+          <dt>Длительность разговора</dt>
+          <dd>{{ duration_text(row.duration) }}<span class="secondary">{{ row.duration }} с</span></dd>
+        </div>
+      </dl>
+    </section>
+    {% if cmrs %}{% include "quality.html" %}{% endif %}
+    <div class="detail-grid">
+      <section class="panel technical">
+        <h2>Технические параметры</h2>
+        {% if endpoints %}
+          <table aria-label="Параметры сторон вызова">
+            <thead>
+              <tr><th scope="col">Параметр</th><th scope="col">Вызывающая сторона</th><th scope="col">Принимающая сторона</th></tr>
+            </thead>
+            <tbody>
+              {% for label, origin, destination in endpoints %}
+                <tr>
+                  <th scope="row">{{ label }}</th>
+                  <td data-label="Вызывающая сторона">{{ origin }}</td>
+                  <td data-label="Принимающая сторона">{{ destination }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% endif %}
+        {% if not has_codec %}<p class="note">В этой записи аудиокодек не указан.</p>{% endif %}
+        {% if endpoints %}<p class="note">Числа в скобках — исходные коды CUCM. Прочерк означает, что значение не указано.</p>{% endif %}
+      </section>
+      <div class="detail-side">
+        {% if not cmrs %}
+        <section class="panel info">
+          <h2>Качество связи</h2>
+          {% if quality %}
+            <dl class="properties">
+              {% for name, value in quality %}<div><dt>{{ name }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+            </dl>
+          {% else %}
+            <p>В записи нет измерений потерь пакетов, джиттера и задержки.</p>
+            {% if can_match %}
+              <p>Для вызова пока нет совпадающей диагностической записи Cisco (CMR).</p>
+              <p><a href="/import?{{ {'collection': row.collection}|urlencode }}">Загрузить CMR для этого источника →</a></p>
+            {% else %}
+              <p>В этой выгрузке не хватает идентификаторов CUCM для сопоставления. Понадобятся исходные файлы CDR и CMR.</p>
+              <p><a href="/import">Импорт CDR и CMR →</a></p>
+            {% endif %}
+          {% endif %}
+        </section>
+        {% endif %}
+        <section class="panel info">
+          <h2>Источник и идентификаторы</h2>
+          <dl class="properties">
+            {% for name, value in metadata %}<div><dt>{{ name }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+          </dl>
+        </section>
+      </div>
+    </div>
+    {% if fields %}
+      <details class="panel raw-fields">
+        <summary>Исходные поля <span class="count">· {{ fields|length }}</span></summary>
+        <dl>
+          {% for name, value in fields %}
+            <div><dt>{{ name }}</dt><dd>{{ value or '—' }}</dd></div>
+          {% endfor %}
+        </dl>
+      </details>
+    {% else %}
+      <p class="note">Для этой записи исходные поля недоступны.</p>
+    {% endif %}
+{% endblock %}
+{% block footer %}<a href="{{ back_url }}">← К журналу вызовов</a>{% endblock %}

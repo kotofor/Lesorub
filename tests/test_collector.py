@@ -1,0 +1,128 @@
+import os
+import shlex
+import sys
+import tempfile
+import time
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from threading import Event
+from unittest.mock import Mock, patch
+
+from calllog.collector import Scan, SftpSource, scan
+from calllog.store import ImportCounts, connection, initialize
+
+SAMPLE = Path(__file__).resolve().parents[1] / "examples" / "cdr_Demo_01_202611240900_1"
+
+
+class CollectorTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.inbox = self.root / "incoming"
+        self.inbox.mkdir()
+        self.db = self.root / "journal.db"
+        initialize(self.db)
+
+    def test_stop_between_files_skips_remaining_sources(self):
+        stop = Event()
+        remote = Mock()
+        for name in ("cdr_1", "cdr_2"):
+            path = self.inbox / name
+            path.touch()
+            os.utime(path, (1000, 1000))
+
+        def finish_first(*args, **kwargs):
+            stop.set()
+            return ImportCounts(1)
+
+        with patch("calllog.collector.import_batch", side_effect=finish_first) as load:
+            self.assertEqual(scan(self.db, self.inbox, remote, stop=stop), Scan(added=1))
+            load.assert_called_once()
+            remote.collect.assert_not_called()
+
+    def test_stop_interrupts_client_and_its_transport(self):
+        ready = self.root / "ready"
+        # A child inherits the client's pipes. Stopping only the parent would leave them open.
+        script = """
+import subprocess, sys, time
+from pathlib import Path
+subprocess.Popen([sys.executable, "-c", "import time; time.sleep(5)"])
+Path(sys.argv[1]).touch()
+time.sleep(5)
+"""
+        remote = SftpSource("test", ".", [sys.executable, "-c", script, str(ready)])
+        stop = Event()
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            task = pool.submit(scan, self.db, self.inbox, remote, stop)
+            deadline = time.monotonic() + 3
+            while not ready.exists() and not task.done() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            stop.set()
+            self.assertTrue(ready.exists())
+            self.assertEqual(task.result(timeout=2), Scan())
+
+    def test_changed_and_short_downloads_do_not_hide_valid_file(self):
+        remote = SftpSource("test", ".")
+        payload = SAMPLE.read_bytes()
+
+        def listing(changed):
+            return "\n".join(
+                f"-rw------- 1 1 1 {len(payload)} Nov 24 {stamp} cdr_{name}"
+                for name, stamp in (
+                    ("changing", changed),
+                    ("short", "10:00"),
+                    ("absent", "10:00"),
+                    ("ok", "10:00"),
+                )
+            )
+
+        def download(commands, stop):
+            if commands == ["@ls -ln"]:
+                return listing("10:00")
+            for command in commands:
+                if command.startswith("-@get"):
+                    _, _, name, target = shlex.split(command)
+                    if name != "cdr_absent":
+                        Path(target).write_bytes(payload[:64] if name == "cdr_short" else payload)
+                        os.utime(target, (1000, 1000))
+            return listing("10:01")
+
+        with (
+            patch.object(remote, "batch", side_effect=download),
+            self.assertLogs("calllog.collector", "ERROR"),
+        ):
+            result = scan(self.db, self.inbox, remote)
+        self.assertEqual(result, Scan(added=10, errors=2, pending=1))
+        with connection(self.db) as conn:
+            self.assertEqual(
+                [r[0] for r in conn.execute("SELECT source FROM sources")], [remote.source + "cdr_ok"]
+            )
+
+    def test_stalled_session_is_reported_as_error(self):
+        remote = SftpSource("test", ".", [sys.executable, "-c", "import time; time.sleep(5)"])
+        with patch("calllog.collector.SFTP_TIMEOUT", 0.1), self.assertLogs("calllog.collector", "ERROR"):
+            self.assertEqual(scan(self.db, self.inbox, remote), Scan(errors=1))
+
+    def test_sftp_rechecks_the_current_minute_then_skips_old_files(self):
+        remote = SftpSource("test", ".")
+        payload = SAMPLE.read_bytes()
+        listing = f"-rw------- 1 1 1 {len(payload)} Nov 24 10:00 cdr_1"
+        transfers = []
+
+        def download(commands, stop):
+            if commands != ["@ls -ln"]:
+                target = Path(shlex.split(commands[0])[-1])
+                target.write_bytes(payload)
+                os.utime(target, (1200, 1200))
+                transfers.append(target)
+            return listing
+
+        with patch.object(remote, "batch", side_effect=download):
+            with patch("calllog.collector.time.time", return_value=1235):
+                self.assertEqual(scan(self.db, self.inbox, remote), Scan(added=10))
+            with patch("calllog.collector.time.time", return_value=1265):
+                self.assertEqual(scan(self.db, self.inbox, remote), Scan())
+                self.assertEqual(scan(self.db, self.inbox, remote), Scan())
+        self.assertEqual(len(transfers), 2)

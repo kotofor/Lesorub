@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Журнал вызовов{% endblock %}
+{% block content %}
+    <div class="heading">
+      <h1>Журнал вызовов</h1>
+      {% if demo %}<span class="demo">Демонстрационные данные</span>{% endif %}
+      <nav class="journal-links" aria-label="Данные журнала">
+        {% if names %}
+          <a class="overview-link" href="{{ overview_url }}" aria-expanded="{{ 'true' if overview else 'false' }}">{{ 'Скрыть источники' if overview else 'Данные в журнале' }}</a>
+        {% endif %}
+        <a class="import-link" href="/import{% if filters.collection %}?{{ {'collection': filters.collection}|urlencode }}{% endif %}">Импорт CDR и CMR</a>
+      </nav>
+    </div>
+    {% if overview %}
+      <div class="collections">
+        {% for group in overview %}
+          <article>
+            <h2>{{ group.name }}</h2>
+            <p>{{ group.period }}</p>
+            <p>Записей: {{ group.count }}</p>
+            {% if group.example %}
+              <a href="/?{{ {'number': group.example, 'collection': group.name}|urlencode }}">Вызовы номера {{ group.example }}</a>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    {% endif %}
+    <form method="get" action="/" class="filters" role="search">
+      <div class="fields">
+        {% if names|length > 1 or filters.collection %}
+          <label class="source">Источник данных
+            <select name="collection">
+              <option value="">Все источники</option>
+              {% if filters.collection and filters.collection not in names %}
+                <option value="{{ filters.collection }}" selected>{{ filters.collection }} (недоступен)</option>
+              {% endif %}
+              {% for name in names %}
+                <option value="{{ name }}"{% if name == filters.collection %} selected{% endif %}>{{ name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        {% endif %}
+        <label class="number">Внутренний номер
+          <input name="number" value="{{ filters.number }}" placeholder="Все абоненты" type="tel" maxlength="64" autocomplete="off">
+        </label>
+        <label class="direction">Направление
+          <select name="direction">
+            {% for key, label in directions.items() %}
+              <option value="{{ key }}"{% if key == filters.direction %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>С даты<input type="date" name="since" value="{{ filters.since }}"></label>
+        <label>По дату<input type="date" name="until" value="{{ filters.until }}"></label>
+        <div class="actions">
+          <button type="submit">Найти вызовы</button>
+          <a href="/">Сбросить</a>
+        </div>
+      </div>
+      {% if show_quality %}
+        <div class="fields quality-filters">
+          <label class="quality-select">Качество связи
+            <select name="quality">
+              <option value="">Любое</option>
+              {% for level in levels|reverse %}
+                <option value="{{ level.key }}"{% if level.key == filters.quality %} selected{% endif %}>{{ level.label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          {% for m in metrics %}
+            <label>{{ m.label }} от, {{ m.unit }}
+              <input name="{{ m.name }}" value="{{ filters[m.name] }}" inputmode="decimal" maxlength="14" placeholder="Любые" autocomplete="off">
+            </label>
+          {% endfor %}
+          <label class="only-cmr"><input type="checkbox" name="cmr" value="1"{% if filters.cmr %} checked{% endif %}>Только с CMR</label>
+        </div>
+        <details class="scale">
+          <summary>Как оценивается качество</summary>
+          {% for attr in ['poor', 'warn'] %}
+            <p>{{ quality_badge(levels[3 if attr == 'poor' else 2]) }}
+              {% for m in metrics %}{{ m.label|lower }} от {{ m[attr]|string|replace('.', ',') }} {{ m.unit }}{% if not loop.last %}, {% endif %}{% endfor %}.
+            </p>
+          {% endfor %}
+          <p>Оценку определяет худший показатель CMR с любой стороны. Для хорошей оценки нужен полный набор измерений. Если их недостаточно, показываем «Нет оценки».</p>
+          <p>Поиск сравнивает максимумы за весь звонок. Если заполнено несколько полей, должны выполняться все условия. Границы включаются.</p>
+        </details>
+      {% endif %}
+      {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    </form>
+    {% if scan_errors %}
+      <p class="notice" role="alert">При импорте возникла ошибка. В журнале могут отсутствовать новые вызовы.</p>
+    {% endif %}
+    {% if not error %}
+      {% if not names %}
+        <div class="panel empty"><h2>Ожидаем первую выгрузку</h2><p>Здесь появятся сведения о вызовах после получения файлов от Cisco Unified CM.</p></div>
+      {% else %}
+        <div class="section-head">
+          <h2>{% if filters.number %}Вызовы номера {{ filters.number }}{% else %}Вызовы всех абонентов{% endif %}</h2>
+          <div class="result-actions">
+            <span class="count">Найдено записей: {{ total }}</span>
+            {% if rows %}
+              <a class="export" href="{{ export_url }}" download title="Скачать все найденные записи со всех страниц">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>
+                </svg>
+                Все записи в Excel
+              </a>
+            {% endif %}
+          </div>
+        </div>
+        {% if not rows %}
+          <div class="panel empty"><h2>Совпадений нет</h2><p>Попробуйте изменить фильтры поиска.</p></div>
+        {% else %}
+          <div class="panel">
+            {% if pages > 1 %}{% include "pager.html" %}{% endif %}
+            <table aria-label="Детализация вызовов">
+              <thead>
+                <tr>
+                  <th scope="col" aria-sort="descending">Начало вызова <span aria-hidden="true">↓</span></th>
+                  {% if filters.number %}<th scope="col">Направление</th>{% endif %}
+                  <th scope="col">Кто звонил</th>
+                  <th scope="col">Кому звонили</th>
+                  <th scope="col">Результат</th>
+                  <th scope="col">Длительность</th>
+                  {% if show_quality %}<th scope="col">Качество связи</th>{% endif %}
+                  <th scope="col">Карточка</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in rows %}
+                  {% set start = local_time(row.started) %}
+                  <tr id="call-{{ row.id }}">
+                    <td data-label="Начало вызова">
+                      <time datetime="{{ start.isoformat() }}">{{ start.strftime('%H:%M:%S') }}<span class="secondary">{{ start.strftime('%d.%m.%Y') }}</span></time>
+                      {% if names|length > 1 and not filters.collection %}
+                        <span class="secondary">{{ row.collection }}</span>
+                      {% endif %}
+                    </td>
+                    {% if filters.number %}
+                      {% set arrow, label = call_direction(row, filters.number, filters.direction) %}
+                      <td data-label="Направление"><span class="route"><b aria-hidden="true">{{ arrow }}</b>{{ label }}</span></td>
+                    {% endif %}
+                    <td data-label="Кто звонил">{{ row.caller or '—' }}</td>
+                    <td data-label="Кому звонили">{{ row.original or row.destination or '—' }}
+                      {%- if row.original and row.destination and row.original != row.destination -%}
+                        <span class="secondary">Переадресован на {{ row.destination }}</span>
+                      {%- endif -%}
+                      {%- if row.redirect and row.redirect not in (row.original, row.destination) -%}
+                        <span class="secondary">Переадресация с {{ row.redirect }}</span>
+                      {%- endif -%}
+                    </td>
+                    <td data-label="Результат">{{ status_badge(row) }}</td>
+                    <td data-label="Длительность">{{ duration_text(row.duration) }}</td>
+                    {% if show_quality %}
+                      <td data-label="Качество связи" class="quality-cell">
+                        {{ quality_badge(levels[row.grade]) }}
+                        {% if row.grade >= 2 %}<span class="secondary">{{ warnings(row) }}</span>{% endif %}
+                      </td>
+                    {% endif %}
+                    <td class="open-call">
+                      <a href="/calls/{{ row.id }}{{ detail_query }}" aria-label="Детали вызова № {{ row.id }}">Детали<span aria-hidden="true"> →</span></a>
+                      {% if row.cmr_count %}<span class="cmr-tag" title="Измерения качества связи">CMR · {{ row.cmr_count }}</span>{% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            {% if pages > 1 %}{% include "pager.html" %}{% endif %}
+          </div>
+        {% endif %}
+      {% endif %}
+    {% endif %}
+{% endblock %}
+{% block footer %}{% if updated %}Последний импорт · {{ updated.strftime('%d.%m.%Y %H:%M') }}{% else %}Файлы ещё не импортированы{% endif %}{% endblock %}

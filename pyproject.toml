@@ -1,0 +1,23 @@
+[project]
+name = "cucm-calllog"
+version = "0.3.0"
+license = "MIT"
+description = "Журнал детализации вызовов Cisco Unified CM"
+requires-python = ">=3.14"
+dependencies = [
+    "defusedxml>=0.7.1,<1",
+    "jinja2>=3.1.6,<4",
+    "openpyxl>=3.1.5,<4",
+    "python-multipart>=0.0.37",
+    "starlette>=1.11.2,<2",
+    "uvicorn>=0.40,<1",
+]
+
+[dependency-groups]
+dev = ["httpx2", "ruff"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.uv]
+package = false
