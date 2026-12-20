@@ -5,6 +5,8 @@ name: CI
     branches: [main]
   pull_request:
     branches: [main]
+  release:
+    types: [published]
   workflow_dispatch:
   schedule:
     - cron: "23 4 * * 1"
@@ -51,11 +53,16 @@ jobs:
         run: uv audit --locked
 
   compose:
-    name: Docker Compose
+    name: Docker Compose and Grype (${{ matrix.variant }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [full, lite]
     env:
-      COMPOSE_PROJECT_NAME: lesorub-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      COMPOSE_PROJECT_NAME: lesorub-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.variant }}
+      LESORUB_VARIANT: ${{ matrix.variant }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,9 +72,23 @@ jobs:
           docker compose config --quiet
           # Reproduce the permissions of a clone created with umask 077.
           chmod -R go-rwx calllog examples LICENSE pyproject.toml
-          docker compose build
+          docker compose build --pull
           docker compose up --no-build --wait --wait-timeout 90
+          docker tag "$(docker compose images -q calllog)" "lesorub-ci:$LESORUB_VARIANT"
           docker compose exec -T calllog /app/.venv/bin/python -m calllog --version
+      - name: Check SFTP availability and import synthetic calls and measurements
+        run: |
+          docker compose exec -T calllog /app/.venv/bin/python - "$LESORUB_VARIANT" <<'PY'
+          import shutil, sys
+          assert bool(shutil.which("sftp")) == (sys.argv[1] == "full")
+          PY
+          docker compose exec -T calllog /app/.venv/bin/python -m calllog import-file examples/cdr_* examples/cmr_*
+          docker compose exec -T calllog /app/.venv/bin/python - <<'PY'
+          import sqlite3
+          db = sqlite3.connect("file:/data/calls.sqlite3?mode=ro", uri=True)
+          assert db.execute("SELECT COUNT(*) FROM calls").fetchone() == (10,)
+          assert db.execute("SELECT COUNT(*), COUNT(call_id), COUNT(DISTINCT call_id) FROM cmrs").fetchone() == (9, 9, 7)
+          PY
       - name: Check health and unauthenticated access without following redirects
         shell: bash
         run: |
@@ -78,6 +99,47 @@ jobs:
           test "$(status /healthz)" = 200
           test "$(status /)" = 303
           test "$(status /login)" = 200
+      - name: Check the HTTPS override behind the proxy
+        env:
+          COMPOSE_FILE: compose.yaml:examples/compose.https.yaml
+          LESORUB_HOST: calls.example.org
+        run: |
+          docker compose up --no-build --wait --wait-timeout 90
+          docker compose exec -T calllog /app/.venv/bin/python - <<'PY'
+          from http.client import HTTPConnection
+          conn = HTTPConnection("127.0.0.1", 8080, timeout=5)
+          conn.request("GET", "/login", headers={"Host": "calls.example.org"})
+          response = conn.getresponse()
+          assert response.status == 200
+          cookie = response.getheader("Set-Cookie", "").lower()
+          assert cookie.startswith("__host-calllog_session_login=")
+          assert {"secure", "httponly", "samesite=strict", "path=/"} <= set(cookie.split("; "))
+          PY
+      - name: Scan the tested image with Grype
+        id: grype
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: lesorub-ci:${{ matrix.variant }}
+          output-format: json
+          cache-db: false
+          # Keep unfixed results visible. The next check enforces the fix policy.
+          fail-build: false
+      - name: Load the last successful main scan for comparison
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/lesorub-findings.json
+          key: grype-v1-${{ matrix.variant }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: grype-v1-${{ matrix.variant }}-
+      - name: Report High and Critical findings and fail on available fixes
+        env:
+          REPORT: ${{ steps.grype.outputs.json }}
+        run: python3 -I -B tools/image_report.py "$REPORT" "$RUNNER_TEMP/lesorub-findings.json"
+      - name: Save only public finding identifiers for the next comparison
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/lesorub-findings.json
+          key: grype-v1-${{ matrix.variant }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Remove the disposable CI project
         if: always()
         run: docker compose down --volumes

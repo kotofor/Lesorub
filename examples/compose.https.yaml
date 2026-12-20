@@ -1,0 +1,11 @@
+# Use with compose.yaml and a reverse proxy on the same trusted host.
+services:
+  calllog:
+    environment:
+      CDR_SECURE_COOKIE: "1"
+      CDR_ALLOWED_HOSTS: "${LESORUB_HOST:?Set LESORUB_HOST to the internal DNS name}"
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"

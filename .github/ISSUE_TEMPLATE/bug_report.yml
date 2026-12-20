@@ -1,0 +1,40 @@
+name: Ошибка в Lesorub
+description: Сообщить о проблеме на вымышленных данных
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Обращение увидят все. Об уязвимости сообщите [приватно](https://github.com/kotofor/Lesorub/security/advisories/new).
+        Используйте только [учебные звонки](https://github.com/kotofor/Lesorub/tree/main/examples) или вымышленные значения.
+  - type: input
+    id: version
+    attributes:
+      label: Версия Lesorub
+      description: Укажите версию программы или идентификатор коммита.
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: Способ запуска
+      options:
+        - Docker Compose (full)
+        - Docker Compose (lite)
+        - Python
+        - Другой или неизвестен
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как воспроизвести ошибку
+      description: Опишите шаги, ожидаемый и фактический результат.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Проверка перед публикацией
+      options:
+        - label: В обращении нет рабочих выгрузок, номеров, адресов, логов, снимков реальных вызовов и секретов.
+          required: true

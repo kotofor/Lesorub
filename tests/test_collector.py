@@ -5,10 +5,13 @@ import tempfile
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 from threading import Event
 from unittest.mock import Mock, patch
 
+from calllog.__main__ import main
 from calllog.collector import Scan, SftpSource, scan
 from calllog.store import ImportCounts, connection, initialize
 
@@ -24,6 +27,44 @@ class CollectorTest(unittest.TestCase):
         self.inbox.mkdir()
         self.db = self.root / "journal.db"
         initialize(self.db)
+
+    def test_sftp_configuration_requires_a_client_before_opening_database(self):
+        db = self.root / "unused.db"
+        for action in ("scan", "serve"):
+            with (
+                self.subTest(action=action),
+                patch.dict(os.environ, CDR_DB=str(db), CDR_SFTP_HOST="archive", clear=True),
+                patch.object(sys, "argv", ["calllog", action]),
+                patch("logging.basicConfig"),
+                patch("os.umask"),
+                patch("shutil.which", return_value=None),
+                patch("calllog.__main__.serve") as serve,
+                patch("calllog.__main__.scan") as collect,
+                redirect_stderr(StringIO()) as error,
+            ):
+                with self.assertRaises(SystemExit) as raised:
+                    main()
+                self.assertEqual(raised.exception.code, 1)
+                self.assertIn("CDR_SFTP_HOST", error.getvalue())
+                self.assertIn("LESORUB_VARIANT=full", error.getvalue())
+                self.assertFalse(db.exists())
+                serve.assert_not_called()
+                collect.assert_not_called()
+
+    def test_local_scan_without_sftp_client(self):
+        cdr = self.inbox / SAMPLE.name
+        cdr.write_bytes(SAMPLE.read_bytes())
+        os.utime(cdr, (1000, 1000))
+        with (
+            patch.dict(os.environ, CDR_DB=str(self.db), CDR_INBOX=str(self.inbox), clear=True),
+            patch.object(sys, "argv", ["calllog", "scan"]),
+            patch("logging.basicConfig"),
+            patch("os.umask"),
+            patch("shutil.which", return_value=None),
+        ):
+            self.assertEqual(main(), 0)
+        with connection(self.db) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM calls").fetchone()[0], 10)
 
     def test_stop_between_files_skips_remaining_sources(self):
         stop = Event()

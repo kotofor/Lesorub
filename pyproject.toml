@@ -1,6 +1,6 @@
 [project]
 name = "lesorub"
-version = "0.4.0"
+version = "0.5.0"
 license = "MIT"
 description = "Lesorub — журнал детализации вызовов Cisco Unified CM"
 requires-python = ">=3.14"

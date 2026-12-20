@@ -2,6 +2,7 @@
 *
 !/.githooks/
 !/.github/
+!/.github/ISSUE_TEMPLATE/
 !/.github/workflows/
 !/calllog/
 !/calllog/assets/
@@ -13,6 +14,7 @@
 !/.dockerignore
 !/.gitattributes
 !/.githooks/pre-commit
+!/.github/ISSUE_TEMPLATE/bug_report.yml
 !/.github/dependabot.yml
 !/.github/workflows/ci.yml
 !/.gitignore
@@ -52,6 +54,8 @@
 !/examples/README.md
 !/examples/cdr_Demo_01_202611240900_1
 !/examples/cmr_Demo_01_202611240900_1
+!/examples/compose.https.yaml
+!/examples/lesorub.nginx.conf
 !/pyproject.toml
 !/tests/__init__.py
 !/tests/session.py
@@ -66,10 +70,12 @@
 !/tests/test_excel.py
 !/tests/test_export_http.py
 !/tests/test_hosts.py
+!/tests/test_image_report.py
 !/tests/test_import.py
 !/tests/test_journal.py
 !/tests/test_privacy.py
 !/tests/test_quality.py
 !/tests/test_release.py
+!/tools/image_report.py
 !/tools/release.py
 !/uv.lock

@@ -1,7 +1,10 @@
 services:
   # Keep the service name stable for existing Lesorub installations and overrides.
   calllog:
-    build: .
+    build:
+      context: .
+      args:
+        LESORUB_VARIANT: "${LESORUB_VARIANT-full}"
     user: "10001:10001"
     init: true
     restart: unless-stopped

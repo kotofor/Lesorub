@@ -5,10 +5,17 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-python-downloads --no-build --no-cache
 
 FROM python:3.14-slim-trixie
+ARG LESORUB_VARIANT=full
 LABEL org.opencontainers.image.title="Lesorub" \
-      org.opencontainers.image.source="https://github.com/kotofor/Lesorub"
-RUN apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-client tzdata \
+      org.opencontainers.image.source="https://github.com/kotofor/Lesorub" \
+      io.github.kotofor.lesorub.variant="${LESORUB_VARIANT}"
+RUN case "$LESORUB_VARIANT" in \
+        full) set -- openssh-client ;; \
+        lite) set -- ;; \
+        *) echo "LESORUB_VARIANT must be full or lite" >&2; exit 1 ;; \
+    esac \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tzdata "$@" \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 calllog \
     && useradd --uid 10001 --gid 10001 --no-log-init --home-dir /var/lib/calllog --shell /usr/sbin/nologin calllog \

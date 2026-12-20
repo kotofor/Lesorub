@@ -4,6 +4,7 @@ import getpass
 import logging
 import os
 import re
+import shutil
 import sqlite3
 import sys
 import tempfile
@@ -169,6 +170,13 @@ def main():
                 import_file(db, SAMPLE_CMR)
                 serve(db, ZoneInfo("Europe/Moscow"), re.compile("[0-9]{4}"), args.port, demo=True)
             return 0
+        host = os.environ.get("CDR_SFTP_HOST")
+        if args.action in {"serve", "scan"} and host and not shutil.which("sftp"):
+            raise ValueError(
+                "Задан CDR_SFTP_HOST, но клиент sftp не найден. "
+                "В Docker пересоберите образ с LESORUB_VARIANT=full. "
+                "Для запуска без Docker установите клиент OpenSSH."
+            )
         db = data_path("CDR_DB", "calls.sqlite3")
         initialize(db)
         if args.action in {"list-users", "add-user", "passwd", "delete-user"}:
@@ -189,7 +197,6 @@ def main():
         else:
             inbox = data_path("CDR_INBOX", "inbox")
             inbox.mkdir(mode=0o700, parents=True, exist_ok=True)
-            host = os.environ.get("CDR_SFTP_HOST")
             remote = SftpSource(host, os.environ.get("CDR_SFTP_DIR", ".")) if host else None
             if args.action == "serve":
                 interval = int(os.environ.get("CDR_INTERVAL", "30"))
