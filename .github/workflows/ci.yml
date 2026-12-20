@@ -60,9 +60,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Validate, build and start with an empty volume
+      - name: Build from a private checkout and start with an empty volume
         run: |
           docker compose config --quiet
+          # Reproduce the permissions of a clone created with umask 077.
+          chmod -R go-rwx calllog examples LICENSE
           docker compose build
           docker compose up --no-build --wait --wait-timeout 90
       - name: Check health and unauthenticated access without following redirects
@@ -74,6 +76,7 @@ jobs:
           }
           test "$(status /healthz)" = 200
           test "$(status /)" = 303
+          test "$(status /login)" = 200
       - name: Remove the disposable CI project
         if: always()
         run: docker compose down --volumes

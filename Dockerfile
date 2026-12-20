@@ -22,6 +22,8 @@ COPY --from=dependencies /app/.venv /app/.venv
 COPY calllog/ ./calllog/
 COPY examples/cdr_Demo_01_202611240900_1 examples/cmr_Demo_01_202611240900_1 ./examples/
 COPY LICENSE ./
+# COPY preserves host modes, including a private checkout made with umask 077.
+RUN chmod -R u=rwX,go=rX /app/calllog /app/examples /app/LICENSE
 
 USER 10001:10001
 EXPOSE 8080
