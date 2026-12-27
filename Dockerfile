@@ -1,10 +1,10 @@
-FROM python:3.14-slim-trixie AS dependencies
+FROM python:3.15-slim-trixie AS dependencies
 WORKDIR /app
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-python-downloads --no-build --no-cache
 
-FROM python:3.14-slim-trixie
+FROM python:3.15-slim-trixie
 ARG LESORUB_VARIANT=full
 LABEL org.opencontainers.image.title="Lesorub" \
       org.opencontainers.image.source="https://github.com/kotofor/Lesorub" \
