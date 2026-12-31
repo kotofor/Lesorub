@@ -79,6 +79,9 @@
 !/tests/test_privacy.py
 !/tests/test_quality.py
 !/tests/test_release.py
+!/tests/test_upgrade_probe.py
+!/tools/ci_upgrade.sh
 !/tools/image_report.py
 !/tools/release.py
+!/tools/upgrade_probe.py
 !/uv.lock

@@ -55,7 +55,7 @@ jobs:
   compose:
     name: Docker Compose and Grype (${{ matrix.variant }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -158,6 +158,41 @@ jobs:
         env:
           REPORT: ${{ steps.grype.outputs.json }}
         run: python3 -I -B tools/image_report.py "$REPORT" "$RUNNER_TEMP/lesorub-findings.json"
+      - name: Download and verify the stable upgrade baseline
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED_AT: ${{ github.event.release.published_at }}
+        run: |
+          set -euo pipefail
+          # A release run must test the preceding release, even on a later rerun.
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            tag=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+              jq -sr --arg cutoff "${PUBLISHED_AT:?}" --arg current "$GITHUB_REF_NAME" '
+                add | map(select(.draft == false and .prerelease == false and
+                  .tag_name != $current and .published_at < $cutoff)) |
+                max_by(.published_at).tag_name // empty')
+          else
+            tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          fi
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::A stable Lesorub release is required for the upgrade check"
+            exit 1
+          fi
+          mkdir "$RUNNER_TEMP/baseline"
+          cd "$RUNNER_TEMP/baseline"
+          archive="Lesorub-${tag#v}-source.zip"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" -p "$archive" -p "$archive.sha256"
+          # Check both the digest and the single, expected filename.
+          [[ "$(sha256sum "$archive")" == "$(cat "$archive.sha256")" ]] || {
+            echo "::error::Invalid release checksum for $archive"
+            exit 1
+          }
+          unzip -q "$archive"
+          echo "BASELINE_TAG=$tag" >> "$GITHUB_ENV"
+          echo "Verified $archive"
+      - name: Upgrade on the same volume and restore a separate backup
+        run: bash tools/ci_upgrade.sh
       - name: Save only public finding identifiers for the next comparison
         if: github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
