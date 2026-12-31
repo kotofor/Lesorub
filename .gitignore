@@ -22,8 +22,10 @@
 !/DOCKER.md
 !/Dockerfile
 !/LICENSE
+!/MAINTENANCE.md
 !/PUBLISHING.md
 !/README.md
+!/ROADMAP.md
 !/SECURITY.md
 !/calllog/__init__.py
 !/calllog/__main__.py

@@ -1,8 +1,12 @@
 # Lesorub
 
+[![Стабильный выпуск Lesorub](https://img.shields.io/github/v/release/kotofor/Lesorub)](https://github.com/kotofor/Lesorub/releases/latest)
+[![CI ветки main](https://github.com/kotofor/Lesorub/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kotofor/Lesorub/actions/workflows/ci.yml?query=branch%3Amain)
+[![Лицензия MIT](https://img.shields.io/github/license/kotofor/Lesorub)](LICENSE)
+
 **Lesorub 0.5.1** — журнал вызовов для Cisco Unified Communications Manager (CUCM). Найдите звонки по внутреннему номеру, проверьте качество связи и выгрузите все найденные записи в Excel.
 
-**Проект на сопровождении.** Приоритеты — безопасность, исправление ошибок, совместимость и документация. [Сообщить об ошибке](https://github.com/kotofor/Lesorub/issues/new?template=bug_report.yml) · [Сообщить об уязвимости приватно](https://github.com/kotofor/Lesorub/security/advisories/new)
+**Проект на сопровождении.** [Дорожная карта](ROADMAP.md) · [Регламент сопровождения](MAINTENANCE.md) · [Сообщить об ошибке](https://github.com/kotofor/Lesorub/issues/new?template=bug_report.yml) · [Сообщить об уязвимости приватно](https://github.com/kotofor/Lesorub/security/advisories/new)
 
 **[Скачать стабильный выпуск](https://github.com/kotofor/Lesorub/releases/latest)** · [Проверить SHA-256](#скачивание-и-проверка-архива) · [Первая установка](#быстрый-старт-с-docker-compose) · [Обновление](#обновление-через-docker-compose) · [Что изменилось](CHANGELOG.md) · [Запуск демо](#запуск-без-docker) · [Безопасность](SECURITY.md)
 
@@ -371,7 +375,7 @@ uv sync --locked
 
 GitHub Actions запускает [CI](https://github.com/kotofor/Lesorub/actions/workflows/ci.yml) при изменениях в `main`, запросах на слияние, публикации выпуска, по понедельникам и вручную. Проверяются состав файлов, зависимости, стиль кода и тесты на Python 3.14 и 3.15. Оба варианта Docker запускаются на пустом томе с учебными CDR и CMR. Для проверки не нужны рабочие выгрузки, ключи SFTP и доступ к CUCM.
 
-В сводке каждого запуска Grype показывает все уровни замечаний по готовым образам, версии пакетов и известные исправления. Для High и Critical с доступным исправлением проверка завершается ошибкой. Даже при успешном CI сверьте остальные записи с данными поставщика и фактическим использованием компонентов. При смене дистрибутива перечни замечаний могут отличаться из-за разных источников данных.
+В сводке каждого запуска Grype показывает все уровни замечаний по готовым образам, версии пакетов и известные исправления. Для High и Critical с доступным исправлением проверка завершается ошибкой. Даже при успешном CI [проверьте остальные замечания](MAINTENANCE.md#как-проверять-замечания-docker).
 
 В основном репозитории изменения в `main` проходят через Pull Request. Перед слиянием обязательны четыре проверки CI для актуальной ветки. CodeQL отдельно анализирует Python и GitHub Actions. [Правила слияния и исключения для Dependabot](PUBLISHING.md#правила-слияния-в-main).
 

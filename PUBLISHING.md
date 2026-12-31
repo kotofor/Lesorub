@@ -32,7 +32,7 @@ uv sync --locked
 git init -b main
 chmod +x .githooks/pre-commit
 git config --local core.hooksPath .githooks
-git add -- .gitattributes .gitignore .githooks .github .dockerignore Dockerfile compose.yaml CHANGELOG.md DOCKER.md LICENSE README.md SECURITY.md PUBLISHING.md pyproject.toml uv.lock calllog docs/screenshots examples tests tools
+git add -- .gitattributes .gitignore .githooks .github .dockerignore Dockerfile compose.yaml CHANGELOG.md DOCKER.md LICENSE MAINTENANCE.md PUBLISHING.md README.md ROADMAP.md SECURITY.md pyproject.toml uv.lock calllog docs/screenshots examples tests tools
 python3 -I tools/release.py --staged
 git diff --cached --stat
 git diff --cached
@@ -89,28 +89,10 @@ printf 'Файлы для выпуска v%s находятся в %s\n' "$versi
 | `Python 3.14` и `Python 3.15` | Состав исходников, зависимости, форматирование и тесты. На 3.15 также выполняется аудит зависимостей. |
 | `Docker Compose and Grype (full)` и `Docker Compose and Grype (lite)` | Сборка, запуск на учебных данных, вход, настройки HTTPS и проверка образа. |
 
-Отдельное [правило CodeQL](https://docs.github.com/en/code-security/concepts/code-scanning/merge-protection) блокирует слияние до окончания анализа и при новых замечаниях в изменённых строках уровня Error или угрозах High и Critical. Для Pull Request от Dependabot при стандартной настройке CodeQL действует исключение GitHub. Четыре проверки CI для них остаются обязательными. См. [статус neutral](#если-codeql-показывает-neutral).
+Отдельное [правило CodeQL](https://docs.github.com/en/code-security/concepts/code-scanning/merge-protection) блокирует слияние до окончания анализа и при новых замечаниях в изменённых строках уровня Error или угрозах High и Critical. Для Pull Request от Dependabot при стандартной настройке CodeQL действует исключение GitHub. Четыре проверки CI для них остаются обязательными. См. [статус neutral](MAINTENANCE.md#если-codeql-показывает-neutral).
 
 В новом репозитории настройте Dependabot alerts, Dependabot security updates и CodeQL отдельно. Создайте активный набор правил для `main` без исключений для администраторов. Включите **Require a pull request before merging**, **Require status checks to pass** с четырьмя проверками выше, **Require branches to be up to date before merging** и **Require code scanning results** с указанными порогами CodeQL. При переименовании заданий CI обновите их имена в правилах.
 
 ## Сопровождение
 
-Ветка `main` остаётся открытой для исправлений безопасности, ошибок, совместимости и документации. Срок ответа на обращения не гарантируется. Проверки не изменяют рабочие установки.
-
-1. Разбирайте [сообщения об ошибках](https://github.com/kotofor/Lesorub/issues) на учебных данных. Детали уязвимостей обсуждайте [приватно](SECURITY.md#как-сообщить-о-проблеме). Для исправления добавьте регрессионный тест.
-2. Проверяйте [CodeQL](https://github.com/kotofor/Lesorub/security/code-scanning) и [Dependabot alerts](https://github.com/kotofor/Lesorub/security/dependabot). Для поддерживаемых зависимостей [Dependabot security updates](https://docs.github.com/en/code-security/dependabot/dependabot-security-updates/about-dependabot-security-updates) создаёт Pull Request, когда может подобрать исправление. Если запрос не появился, разберите предупреждение вручную. Расписание плановых обновлений задаёт [dependabot.yml](.github/dependabot.yml).
-3. В [CI](https://github.com/kotofor/Lesorub/actions/workflows/ci.yml) откройте обе сводки Grype. Начните с High и Critical, затем раскройте остальные уровни. При сокращении сводки полный перечень доступен в журнале шага. Кэш содержит только идентификаторы High и Critical успешной проверки `main`. Без кэша сравнение пропускается.
-4. Перед выпуском проверьте CI на нужном коммите и обновление с резервной копией на тестовом томе. Согласуйте номер версии в `pyproject.toml`, `uv.lock` и README. После публикации выпуска CI запускается повторно. Ошибка проверки сама по себе не отменяет опубликованный выпуск.
-5. При длительном простое проверьте, действует ли расписание. GitHub [отключает запланированные запуски публичного репозитория после 60 дней без активности](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows). У [CodeQL с настройками по умолчанию](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/configure-code-scanning/configure-code-scanning) еженедельные проверки приостанавливаются через шесть месяцев без отправки изменений и запросов на слияние. При необходимости включите CI в Actions и запустите **Run workflow**.
-
-### Как проверять замечания Docker
-
-Сравнивайте старый и новый образ на одной архитектуре, одной версией Grype и с одной базой. Для каждого идентификатора проверьте версию и состав пакета, наличие затронутой функции и сценарий её вызова. Сверьтесь с [Alpine Security](https://security.alpinelinux.org/), для старых сборок с [Debian Security Tracker](https://security-tracker.debian.org/tracker/), для Python с [уведомлениями PSF](https://github.com/psf/advisory-database). При смене дистрибутива исчезновение записи само по себе не подтверждает исправление.
-
-Проверяйте клиент SFTP отдельно от сервера sshd. В `full` поставляется только клиент, в `lite` нет обоих. Для SQLite различайте библиотеку, консоль и дополнительные расширения. Состояние `unknown` означает, что сведения об исправлении требуют уточнения. Если получено исправление, обновите закреплённый образ или зависимость, пересоберите без кэша и повторите обе проверки. Для обновлений образов Python и uv меняйте тег и SHA-256 индекса платформ вместе. Сверьте результат на AMD64 и ARM64.
-
-### Если CodeQL показывает neutral
-
-В основном репозитории включён стандартный режим CodeQL для Python и GitHub Actions. В запросах Dependabot возможен [пропуск анализа](https://github.com/orgs/community/discussions/121836). При `configurations not found` сравнение с основной веткой не выполнено. Проверьте автора, изменённые файлы и [фактические запуски CodeQL](https://github.com/kotofor/Lesorub/actions/workflows/github-code-scanning/codeql).
-
-Для изменений только в Dockerfile и uv.lock проверьте сами версии, результаты сборки, Grype и `uv audit --locked`. После слияния убедитесь, что оба анализа CodeQL на соответствующем коммите `main` завершились успешно. При изменениях Python или GitHub Actions выясните причину пропуска до слияния. Если нужен обязательный анализ каждого запроса, спланируйте переход на расширенную настройку. GitHub [не принимает результаты второго процесса CodeQL одновременно со стандартной настройкой](https://docs.github.com/en/code-security/reference/code-scanning/troubleshoot-analysis-errors/two-codeql-workflows).
+После публикации используйте [регламент сопровождения](MAINTENANCE.md). В нём описаны работа с обращениями, [разбор замечаний Docker](MAINTENANCE.md#как-проверять-замечания-docker), проверка CodeQL и контрольный список выпуска. Приоритеты дальнейшей работы приведены в [дорожной карте](ROADMAP.md).
