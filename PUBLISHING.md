@@ -4,7 +4,7 @@
 
 ## Проверка выпуска
 
-Версия Lesorub задаётся в `pyproject.toml`. При её изменении обновите `uv.lock` через `uv lock`, номер в начале [README](README.md) и [историю изменений](CHANGELOG.md). Команда `.venv/bin/python -m calllog --version` читает версию из проекта. Тест выпуска сверяет её с документацией и файлом зависимостей.
+Версия Lesorub задаётся в `pyproject.toml`. При её изменении обновите `uv.lock` через `uv lock`, номер в начале [README](README.md) и [историю изменений](CHANGELOG.md). Проверьте также ссылки, имена файлов и теги в инструкциях по скачиванию и обновлению. Команда `.venv/bin/python -m calllog --version` читает версию из проекта. Тест выпуска сверяет её с заголовками документации и файлом зависимостей.
 
 Из корня проекта после просмотра кода выполните команды в доверенном окружении. Для проверки индекса нужен Git.
 
@@ -13,7 +13,7 @@ uv sync --locked
 .venv/bin/python -W error -m unittest discover -s tests -q
 .venv/bin/ruff check calllog tests tools
 .venv/bin/ruff format --check calllog tests tools
-.venv/bin/python -I tools/release.py --zip Lesorub-source.zip
+.venv/bin/python -I -B tools/release.py
 ```
 
 Сборщик читает только перечисленные в `tools/release.py` файлы. Он отклоняет ссылки, непроверенные двоичные файлы и изменения учебных примеров. В тексте он ищет признаки ключей, токенов, локальных путей, номеров и сетевых адресов. Распакуйте ZIP в новую пустую папку. Просмотрите все тексты, примеры и снимки вручную, проверьте запуск демо. Автоматические проверки распознают только часть конфиденциальных данных. Не архивируйте рабочую папку целиком.
@@ -52,16 +52,53 @@ git ls-tree -r --name-only HEAD
 
 1. Создайте пустой приватный репозиторий на GitHub без автоматически созданных README и лицензии. Сверьте владельца и адрес. Привяжите его через `git remote add origin` с адресом репозитория и отправьте только ветку `main` командой `git push -u origin main`.
 2. Проверьте на GitHub все коммиты, авторов, адреса электронной почты и первый прогон CI. У приватных репозиториев лимиты и оплата GitHub Actions зависят от тарифа. Включите доступные проверки секретов, защиту отправки и закрытый канал сообщений об уязвимостях. Проверки GitHub не предназначены для поиска всей телефонной детализации.
-3. После согласования прав на публикацию откройте доступ к исходникам. Для пользователей можно создать тег версии и выпуск с проверенным ZIP. В обращениях просите только вымышленные примеры.
+3. После согласования прав на публикацию откройте доступ к исходникам. Настройте [правила слияния в main](#правила-слияния-в-main) после первого успешного прогона CI. В обращениях просите только вымышленные примеры.
 
 При утечке ограничьте доступ, оповестите ответственных за безопасность и отзовите скомпрометированные ключи. Для удаления из истории следуйте [инструкции GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository). Удаление файла последующим коммитом не очищает старые коммиты и чужие копии.
+
+### Файлы стабильного выпуска
+
+После слияния проверьте CI на коммите выпуска. В чистой копии этого коммита соберите исходники из индекса Git. Команды для Linux и macOS создают архив и файл SHA-256 в отдельной временной папке. Остановитесь при любой ошибке.
+
+```sh
+version=$(.venv/bin/python -I -B -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])') &&
+out=$(mktemp -d) &&
+zip="Lesorub-$version-source.zip" &&
+.venv/bin/python -I -B tools/release.py --staged --zip "$out/$zip" &&
+(
+  cd "$out" || exit 1
+  if command -v sha256sum >/dev/null; then
+    sha256sum "$zip" > "$zip.sha256" && sha256sum -c "$zip.sha256"
+  else
+    shasum -a 256 "$zip" > "$zip.sha256" && shasum -a 256 -c "$zip.sha256"
+  fi
+) &&
+printf 'Файлы для выпуска v%s находятся в %s\n' "$version" "$out"
+```
+
+Создайте тег `v<версия>` на том же коммите. К черновику выпуска приложите оба файла из выведенной папки. В файле суммы должно быть только имя ZIP без пути сборочной машины. После публикации скачайте оба вложения без авторизации и повторите [проверку из README](README.md#скачивание-и-проверка-архива).
+
+## Правила слияния в main
+
+В [основном репозитории](https://github.com/kotofor/Lesorub/rules/30988213) для `main` действует набор правил GitHub. Изменения отправляйте в отдельную ветку и открывайте Pull Request. Ветка должна включать актуальную `main`. Если GitHub предлагает **Update branch**, обновите ветку и дождитесь повторных проверок. Обязательных одобрений от других участников нет.
+
+Четыре обязательные проверки поступают от GitHub Actions.
+
+| Проверки | Что проверяют |
+|---|---|
+| `Python 3.14` и `Python 3.15` | Состав исходников, зависимости, форматирование и тесты. На 3.15 также выполняется аудит зависимостей. |
+| `Docker Compose and Grype (full)` и `Docker Compose and Grype (lite)` | Сборка, запуск на учебных данных, вход, настройки HTTPS и проверка образа. |
+
+Отдельное [правило CodeQL](https://docs.github.com/en/code-security/concepts/code-scanning/merge-protection) блокирует слияние до окончания анализа и при новых замечаниях в изменённых строках уровня Error или угрозах High и Critical. Для Pull Request от Dependabot при стандартной настройке CodeQL действует исключение GitHub. Четыре проверки CI для них остаются обязательными. См. [статус neutral](#если-codeql-показывает-neutral).
+
+В новом репозитории настройте Dependabot alerts, Dependabot security updates и CodeQL отдельно. Создайте активный набор правил для `main` без исключений для администраторов. Включите **Require a pull request before merging**, **Require status checks to pass** с четырьмя проверками выше, **Require branches to be up to date before merging** и **Require code scanning results** с указанными порогами CodeQL. При переименовании заданий CI обновите их имена в правилах.
 
 ## Сопровождение
 
 Ветка `main` остаётся открытой для исправлений безопасности, ошибок, совместимости и документации. Срок ответа на обращения не гарантируется. Проверки не изменяют рабочие установки.
 
 1. Разбирайте [сообщения об ошибках](https://github.com/kotofor/Lesorub/issues) на учебных данных. Детали уязвимостей обсуждайте [приватно](SECURITY.md#как-сообщить-о-проблеме). Для исправления добавьте регрессионный тест.
-2. Проверяйте [CodeQL](https://github.com/kotofor/Lesorub/security/code-scanning) и [Dependabot alerts](https://github.com/kotofor/Lesorub/security/dependabot). Это настройки основного репозитория. При создании отдельного репозитория их нужно проверить заново. Предложения обновлений задаёт [dependabot.yml](.github/dependabot.yml).
+2. Проверяйте [CodeQL](https://github.com/kotofor/Lesorub/security/code-scanning) и [Dependabot alerts](https://github.com/kotofor/Lesorub/security/dependabot). Для поддерживаемых зависимостей [Dependabot security updates](https://docs.github.com/en/code-security/dependabot/dependabot-security-updates/about-dependabot-security-updates) создаёт Pull Request, когда может подобрать исправление. Если запрос не появился, разберите предупреждение вручную. Расписание плановых обновлений задаёт [dependabot.yml](.github/dependabot.yml).
 3. В [CI](https://github.com/kotofor/Lesorub/actions/workflows/ci.yml) откройте обе сводки Grype. Начните с High и Critical, затем раскройте остальные уровни. При сокращении сводки полный перечень доступен в журнале шага. Кэш содержит только идентификаторы High и Critical успешной проверки `main`. Без кэша сравнение пропускается.
 4. Перед выпуском проверьте CI на нужном коммите и обновление с резервной копией на тестовом томе. Согласуйте номер версии в `pyproject.toml`, `uv.lock` и README. После публикации выпуска CI запускается повторно. Ошибка проверки сама по себе не отменяет опубликованный выпуск.
 5. При длительном простое проверьте, действует ли расписание. GitHub [отключает запланированные запуски публичного репозитория после 60 дней без активности](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows). У [CodeQL с настройками по умолчанию](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/configure-code-scanning/configure-code-scanning) еженедельные проверки приостанавливаются через шесть месяцев без отправки изменений и запросов на слияние. При необходимости включите CI в Actions и запустите **Run workflow**.
