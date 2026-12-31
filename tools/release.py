@@ -36,6 +36,7 @@ FILES = {
     ".gitattributes",
     HOOK,
     "LICENSE",
+    "CHANGELOG.md",
     "README.md",
     "SECURITY.md",
     "PUBLISHING.md",

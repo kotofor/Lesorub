@@ -4,7 +4,7 @@
 
 ## Проверка выпуска
 
-Версия Lesorub задаётся в `pyproject.toml`. При её изменении обновите `uv.lock` через `uv lock` и номер в начале [README](README.md). Команда `.venv/bin/python -m calllog --version` читает версию из проекта. Тест выпуска сверяет её с README и файлом зависимостей.
+Версия Lesorub задаётся в `pyproject.toml`. При её изменении обновите `uv.lock` через `uv lock`, номер в начале [README](README.md) и [историю изменений](CHANGELOG.md). Команда `.venv/bin/python -m calllog --version` читает версию из проекта. Тест выпуска сверяет её с документацией и файлом зависимостей.
 
 Из корня проекта после просмотра кода выполните команды в доверенном окружении. Для проверки индекса нужен Git.
 
@@ -32,7 +32,7 @@ uv sync --locked
 git init -b main
 chmod +x .githooks/pre-commit
 git config --local core.hooksPath .githooks
-git add -- .gitattributes .gitignore .githooks .github .dockerignore Dockerfile compose.yaml DOCKER.md LICENSE README.md SECURITY.md PUBLISHING.md pyproject.toml uv.lock calllog docs/screenshots examples tests tools
+git add -- .gitattributes .gitignore .githooks .github .dockerignore Dockerfile compose.yaml CHANGELOG.md DOCKER.md LICENSE README.md SECURITY.md PUBLISHING.md pyproject.toml uv.lock calllog docs/screenshots examples tests tools
 python3 -I tools/release.py --staged
 git diff --cached --stat
 git diff --cached
@@ -62,6 +62,18 @@ git ls-tree -r --name-only HEAD
 
 1. Разбирайте [сообщения об ошибках](https://github.com/kotofor/Lesorub/issues) на учебных данных. Детали уязвимостей обсуждайте [приватно](SECURITY.md#как-сообщить-о-проблеме). Для исправления добавьте регрессионный тест.
 2. Проверяйте [CodeQL](https://github.com/kotofor/Lesorub/security/code-scanning) и [Dependabot alerts](https://github.com/kotofor/Lesorub/security/dependabot). Это настройки основного репозитория. При создании отдельного репозитория их нужно проверить заново. Предложения обновлений задаёт [dependabot.yml](.github/dependabot.yml).
-3. В [CI](https://github.com/kotofor/Lesorub/actions/workflows/ci.yml) откройте сводки Grype для `full` и `lite`. В кэше сохраняются только идентификаторы High и Critical успешной проверки образа в `main`. Если кэш отсутствует, сравнения не будет. Сверяйте новые замечания с версией пакета, наличием компонента в образе, использованием SFTP и [трекером Debian](https://security-tracker.debian.org/tracker/). Для доступных исправлений обновите зависимости или базовый образ и повторите сборку. Для остальных оцените применимость и возможные ограничения до выпуска.
+3. В [CI](https://github.com/kotofor/Lesorub/actions/workflows/ci.yml) откройте обе сводки Grype. Начните с High и Critical, затем раскройте остальные уровни. При сокращении сводки полный перечень доступен в журнале шага. Кэш содержит только идентификаторы High и Critical успешной проверки `main`. Без кэша сравнение пропускается.
 4. Перед выпуском проверьте CI на нужном коммите и обновление с резервной копией на тестовом томе. Согласуйте номер версии в `pyproject.toml`, `uv.lock` и README. После публикации выпуска CI запускается повторно. Ошибка проверки сама по себе не отменяет опубликованный выпуск.
 5. При длительном простое проверьте, действует ли расписание. GitHub [отключает запланированные запуски публичного репозитория после 60 дней без активности](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows). У [CodeQL с настройками по умолчанию](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/configure-code-scanning/configure-code-scanning) еженедельные проверки приостанавливаются через шесть месяцев без отправки изменений и запросов на слияние. При необходимости включите CI в Actions и запустите **Run workflow**.
+
+### Как проверять замечания Docker
+
+Сравнивайте старый и новый образ на одной архитектуре, одной версией Grype и с одной базой. Для каждого идентификатора проверьте версию и состав пакета, наличие затронутой функции и сценарий её вызова. Сверьтесь с [Alpine Security](https://security.alpinelinux.org/), для старых сборок с [Debian Security Tracker](https://security-tracker.debian.org/tracker/), для Python с [уведомлениями PSF](https://github.com/psf/advisory-database). При смене дистрибутива исчезновение записи само по себе не подтверждает исправление.
+
+Проверяйте клиент SFTP отдельно от сервера sshd. В `full` поставляется только клиент, в `lite` нет обоих. Для SQLite различайте библиотеку, консоль и дополнительные расширения. Состояние `unknown` означает, что сведения об исправлении требуют уточнения. Если получено исправление, обновите закреплённый образ или зависимость, пересоберите без кэша и повторите обе проверки. Для обновлений образов Python и uv меняйте тег и SHA-256 индекса платформ вместе. Сверьте результат на AMD64 и ARM64.
+
+### Если CodeQL показывает neutral
+
+В основном репозитории включён стандартный режим CodeQL для Python и GitHub Actions. В запросах Dependabot возможен [пропуск анализа](https://github.com/orgs/community/discussions/121836). При `configurations not found` сравнение с основной веткой не выполнено. Проверьте автора, изменённые файлы и [фактические запуски CodeQL](https://github.com/kotofor/Lesorub/actions/workflows/github-code-scanning/codeql).
+
+Для изменений только в Dockerfile и uv.lock проверьте сами версии, результаты сборки, Grype и `uv audit --locked`. После слияния убедитесь, что оба анализа CodeQL на соответствующем коммите `main` завершились успешно. При изменениях Python или GitHub Actions выясните причину пропуска до слияния. Если нужен обязательный анализ каждого запроса, спланируйте переход на расширенную настройку. GitHub [не принимает результаты второго процесса CodeQL одновременно со стандартной настройкой](https://docs.github.com/en/code-security/reference/code-scanning/troubleshoot-analysis-errors/two-codeql-workflows).

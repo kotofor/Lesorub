@@ -1,5 +1,6 @@
 import os
 import re
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,6 +17,16 @@ class PrivacyTest(unittest.TestCase):
     def setUp(self):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.db = self.home / "db"
+
+    def test_journal_connections_use_restricted_sqlite_settings(self):
+        initialize(self.db)
+        with connection(self.db) as conn:
+            self.assertEqual(conn.getlimit(sqlite3.SQLITE_LIMIT_ATTACHED), 0)
+            if hasattr(sqlite3, "SQLITE_DBCONFIG_DEFENSIVE"):
+                self.assertTrue(conn.getconfig(sqlite3.SQLITE_DBCONFIG_DEFENSIVE))
+            if hasattr(sqlite3, "SQLITE_DBCONFIG_TRUSTED_SCHEMA"):
+                self.assertFalse(conn.getconfig(sqlite3.SQLITE_DBCONFIG_TRUSTED_SCHEMA))
+            self.assertEqual(conn.execute("PRAGMA integrity_check").fetchone()[0], "ok")
 
     def test_external_private_directory_and_explicit_settings(self):
         with patch.object(Path, "home", return_value=self.home), patch.dict(os.environ, {}, clear=True):

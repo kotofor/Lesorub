@@ -27,20 +27,6 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-    healthcheck:
-      test:
-        - CMD
-        - /app/.venv/bin/python
-        - -c
-        - |
-          from http.client import HTTPConnection
-          conn = HTTPConnection("127.0.0.1", 8080, timeout=3)
-          conn.request("GET", "/healthz")
-          raise SystemExit(conn.getresponse().status != 200)
-      interval: 15s
-      timeout: 5s
-      start_period: 15s
-      retries: 4
 
 volumes:
   # The journal, accounts and inbox share <Compose project>_data across upgrades.

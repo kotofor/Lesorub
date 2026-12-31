@@ -76,6 +76,11 @@ class SftpSource:
             "sftp",
             "-oBatchMode=yes",
             "-oStrictHostKeyChecking=yes",
+            "-oUpdateHostKeys=no",
+            "-oVerifyHostKeyDNS=no",
+            "-oForwardAgent=no",
+            "-oClearAllForwardings=yes",
+            "-oControlPath=none",
             "-oConnectTimeout=10",
             "-b",
             "-",
@@ -92,6 +97,7 @@ class SftpSource:
             stderr=subprocess.PIPE,
             text=True,
             start_new_session=True,
+            umask=0o077,
             env={**os.environ, "LC_ALL": "C"},
         ) as client:
             try:
@@ -107,7 +113,9 @@ class SftpSource:
                         payload = None
                         continue
                     if client.returncode:
-                        raise OSError(stderr.strip() or "ошибка сеанса SFTP")
+                        # SSH diagnostics can contain server-controlled terminal sequences.
+                        message = "".join(c if c.isprintable() else " " for c in stderr[:512]).strip()
+                        raise OSError(message or "ошибка сеанса SFTP")
                     return stdout
                 return ""
             finally:
@@ -137,7 +145,9 @@ class SftpSource:
                 commands = []
                 for index, (name, _, _) in enumerate(group):
                     # Numeric local names avoid case collisions on macOS filesystems.
-                    target = sftp_quote(str(Path(tmp) / str(index)))
+                    path = Path(tmp) / str(index)
+                    path.touch(mode=0o600, exist_ok=False)
+                    target = sftp_quote(str(path))
                     commands.append(f"-@get -p {sftp_quote(name)} {target}")
                     commands.append(f"-@ls -ln {sftp_quote(name)}")
                 after = dict(listed_files(self.batch(commands, stop)))
@@ -150,8 +160,10 @@ class SftpSource:
     def _load_download(self, db, report, path, name, before, after):
         size, stamp = before
         try:
-            if after is None or not path.is_file():
+            if after is None or not stat.S_ISREG(path.lstat().st_mode):
                 raise OSError("не удалось получить и проверить файл")
+            # get -p preserves mtime for settlement checks, but also copies remote permissions.
+            path.chmod(0o600)
             if after != before:
                 report.pending += 1
                 return
