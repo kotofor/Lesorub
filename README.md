@@ -4,7 +4,7 @@
 [![CI ветки main](https://github.com/kotofor/Lesorub/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kotofor/Lesorub/actions/workflows/ci.yml?query=branch%3Amain)
 [![Лицензия MIT](https://img.shields.io/github/license/kotofor/Lesorub)](LICENSE)
 
-**Lesorub 0.5.1** — журнал вызовов для Cisco Unified Communications Manager (CUCM). Найдите звонки по внутреннему номеру, проверьте качество связи и выгрузите все найденные записи в Excel.
+**Lesorub 0.5.2** — журнал вызовов для Cisco Unified Communications Manager (CUCM). Найдите звонки по внутреннему номеру, проверьте качество связи и выгрузите все найденные записи в Excel.
 
 **Проект на сопровождении.** [Дорожная карта](ROADMAP.md) · [Регламент сопровождения](MAINTENANCE.md) · [Сообщить об ошибке](https://github.com/kotofor/Lesorub/issues/new?template=bug_report.yml) · [Сообщить об уязвимости приватно](https://github.com/kotofor/Lesorub/security/advisories/new)
 
@@ -28,25 +28,25 @@ Lesorub принимает записи о вызовах (CDR) и измере�
 
 ## Скачивание и проверка архива
 
-Откройте [последний стабильный выпуск](https://github.com/kotofor/Lesorub/releases/latest). В разделе **Assets** скачайте в одну папку два файла одной версии. Для 0.5.1 это [Lesorub-0.5.1-source.zip](https://github.com/kotofor/Lesorub/releases/download/v0.5.1/Lesorub-0.5.1-source.zip) и [Lesorub-0.5.1-source.zip.sha256](https://github.com/kotofor/Lesorub/releases/download/v0.5.1/Lesorub-0.5.1-source.zip.sha256).
+Откройте [последний стабильный выпуск](https://github.com/kotofor/Lesorub/releases/latest). В разделе **Assets** скачайте в одну папку два файла одной версии. Для 0.5.2 это [Lesorub-0.5.2-source.zip](https://github.com/kotofor/Lesorub/releases/download/v0.5.2/Lesorub-0.5.2-source.zip) и [Lesorub-0.5.2-source.zip.sha256](https://github.com/kotofor/Lesorub/releases/download/v0.5.2/Lesorub-0.5.2-source.zip.sha256).
 
 Контрольная сумма относится только к архиву с именем `Lesorub-…-source.zip`. У автоматически созданных GitHub архивов **Source code (zip)** и **Code → Download ZIP** другая контрольная сумма.
 
-Откройте терминал в папке с обоими файлами. Выполните команду для своей системы. Для другого выпуска замените `0.5.1` на его номер.
+Откройте терминал в папке с обоими файлами. Выполните команду для своей системы. Для другого выпуска замените `0.5.2` на его номер.
 
 **Linux**
 
 ```sh
-sha256sum -c Lesorub-0.5.1-source.zip.sha256
+sha256sum -c Lesorub-0.5.2-source.zip.sha256
 ```
 
 **macOS**
 
 ```sh
-shasum -a 256 -c Lesorub-0.5.1-source.zip.sha256
+shasum -a 256 -c Lesorub-0.5.2-source.zip.sha256
 ```
 
-Ожидаемый результат — `Lesorub-0.5.1-source.zip: OK`. Если проверка не прошла, не распаковывайте архив. Проверьте имена и версии файлов и скачайте их заново из одного выпуска.
+Ожидаемый результат — `Lesorub-0.5.2-source.zip: OK`. Если проверка не прошла, не распаковывайте архив. Проверьте имена и версии файлов и скачайте их заново из одного выпуска.
 
 После успешной проверки распакуйте ZIP в отдельную пустую папку. Внутри будет каталог `Lesorub` с файлами `compose.yaml`, `Dockerfile` и `pyproject.toml`. При обновлении сохраните прежний каталог до проверки новой версии.
 
@@ -151,7 +151,7 @@ docker run --rm -i --network none --entrypoint sh "$image" -ec '
 Выберите один из двух способов.
 
 - **ZIP стабильного выпуска.** В том же терминале перейдите командой `cd` в каталог `Lesorub` из проверенного архива. Убедитесь, что в нём есть `compose.yaml`.
-- **Git.** Проверьте `git status -sb` и `git remote -v`. В чистом клоне с `origin`, указывающим на этот репозиторий, выполните `git fetch origin tag v0.5.1`, затем `git switch --detach v0.5.1`. Для другого выпуска подставьте его тег. Ветка `main` может содержать изменения, которые ещё не вошли в стабильный выпуск.
+- **Git.** Проверьте `git status -sb` и `git remote -v`. В чистом клоне с `origin`, указывающим на этот репозиторий, выполните `git fetch origin tag v0.5.2`, затем `git switch --detach v0.5.2`. Для другого выпуска подставьте его тег. Ветка `main` может содержать изменения, которые ещё не вошли в стабильный выпуск.
 
 Перенесите свои настройки из `.env`, сохраните переменные `CDR_*`, пути и параметры SFTP. Для последующих запусков закрепите прежние `COMPOSE_PROJECT_NAME` и `CALLLOG_PORT` в локальном `.env` рядом с `compose.yaml` или задавайте их при каждом запуске. Для сборки Lite перенесите `LESORUB_VARIANT=lite`. При использовании HTTPS сохраните `LESORUB_HOST` и подключите дополнительный файл Compose. Не публикуйте `.env`.
 
@@ -325,7 +325,7 @@ export CDR_SFTP_DIR=/incoming/cucm
 
 ### Если соединение SFTP прервалось
 
-В ветке `main` после выпуска 0.5.1 при временной сетевой ошибке или тайм-ауте сборщик делает до двух повторных подключений за один проход. Паузы составляют 1 и 2 секунды. После отказа в доступе или ошибки проверки ключа сервера проверьте учётную запись и `known_hosts`. Сборщик не отключает проверку ключа.
+Начиная с версии 0.5.2 при временной сетевой ошибке или тайм-ауте сборщик делает до двух повторных подключений за один проход. Паузы составляют 1 и 2 секунды. После отказа в доступе или ошибки проверки ключа сервера проверьте учётную запись и `known_hosts`. Сборщик не отключает проверку ключа.
 
 Файлы скачиваются группами до 64 штук. При обрыве временные копии незавершённой группы удаляются. Сборщик заново запрашивает список файлов и начинает их передачу с начала. Уже обработанные в этом проходе файлы повторно не скачиваются. Если все попытки исчерпаны, `scan` возвращает ошибку, а `serve` повторяет опрос через `CDR_INTERVAL`.
 
