@@ -44,6 +44,8 @@ FILES = {
     "PUBLISHING.md",
     "pyproject.toml",
     "uv.lock",
+    "tools/ci_upgrade.sh",
+    "tools/upgrade_probe.py",
     "tools/release.py",
     "tools/image_report.py",
     *DEMO,
@@ -102,6 +104,7 @@ FILES = {
             "privacy",
             "quality",
             "release",
+            "upgrade_probe",
         )
     ),
 }
