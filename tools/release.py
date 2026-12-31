@@ -44,6 +44,7 @@ FILES = {
     "PUBLISHING.md",
     "pyproject.toml",
     "uv.lock",
+    "tools/ci_sftp.py",
     "tools/ci_upgrade.sh",
     "tools/upgrade_probe.py",
     "tools/release.py",
@@ -104,6 +105,7 @@ FILES = {
             "privacy",
             "quality",
             "release",
+            "sftp_recovery",
             "upgrade_probe",
         )
     ),

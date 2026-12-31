@@ -143,7 +143,11 @@ time.sleep(5)
 
     def test_stalled_session_is_reported_as_error(self):
         remote = SftpSource("test", ".", [sys.executable, "-c", "import time; time.sleep(5)"])
-        with patch("calllog.collector.SFTP_TIMEOUT", 0.1), self.assertLogs("calllog.collector", "ERROR"):
+        with (
+            patch("calllog.collector.SFTP_TIMEOUT", 0.1),
+            patch("calllog.collector.SFTP_RETRY_DELAYS", (0, 0)),
+            self.assertLogs("calllog.collector", "ERROR"),
+        ):
             self.assertEqual(scan(self.db, self.inbox, remote), Scan(errors=1))
 
     def test_sftp_batch_is_private_and_diagnostics_are_one_line(self):
