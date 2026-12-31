@@ -146,6 +146,51 @@ time.sleep(5)
         with patch("calllog.collector.SFTP_TIMEOUT", 0.1), self.assertLogs("calllog.collector", "ERROR"):
             self.assertEqual(scan(self.db, self.inbox, remote), Scan(errors=1))
 
+    def test_sftp_batch_is_private_and_diagnostics_are_one_line(self):
+        remote = SftpSource("test", ".")
+        for option in (
+            "StrictHostKeyChecking=yes",
+            "UpdateHostKeys=no",
+            "VerifyHostKeyDNS=no",
+            "ForwardAgent=no",
+            "ClearAllForwardings=yes",
+            "ControlPath=none",
+        ):
+            self.assertIn("-o" + option, remote.command)
+        script = "import sys; sys.stderr.write('first\\nsecond\\x1b' + 'x'*600); sys.exit(1)"
+        remote = SftpSource("test", ".", [sys.executable, "-c", script])
+        with self.assertRaises(OSError) as exc:
+            remote.batch([])
+        message = str(exc.exception)
+        self.assertTrue(message.startswith("first second"))
+        self.assertTrue(message.isprintable())
+        self.assertLessEqual(len(message), 512)
+
+    def test_sftp_download_keeps_mtime_but_drops_remote_permissions(self):
+        remote = SftpSource("test", ".")
+        listing = "-rw-rw-rw- 1 1 1 4 Nov 24 10:00 cdr_1"
+
+        def download(commands, stop):
+            if commands != ["@ls -ln"]:
+                path = Path(shlex.split(commands[0])[-1])
+                self.assertEqual(path.parent.stat().st_mode & 0o777, 0o700)
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+                path.write_bytes(b"demo")
+                path.chmod(0o666)
+                os.utime(path, (1000, 1000))
+            return listing
+
+        def verify(db, path, **kwargs):
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(path.stat().st_mtime, 1000)
+            return ImportCounts(1)
+
+        with (
+            patch.object(remote, "batch", side_effect=download),
+            patch("calllog.collector.import_batch", side_effect=verify),
+        ):
+            self.assertEqual(scan(self.db, self.inbox, remote), Scan(added=1))
+
     def test_sftp_rechecks_the_current_minute_then_skips_old_files(self):
         remote = SftpSource("test", ".")
         payload = SAMPLE.read_bytes()

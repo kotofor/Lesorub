@@ -72,6 +72,7 @@ class CMRCollectionTest(unittest.TestCase):
     def test_sftp_diagnostics_arrive_before_calls(self):
         paths = (
             "/usr/libexec/sftp-server",
+            "/usr/lib/ssh/sftp-server",
             "/usr/lib/openssh/sftp-server",
             "/usr/libexec/openssh/sftp-server",
         )

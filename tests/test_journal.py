@@ -216,6 +216,7 @@ class JournalTest(unittest.TestCase):
             Path(p)
             for p in (
                 "/usr/libexec/sftp-server",
+                "/usr/lib/ssh/sftp-server",
                 "/usr/lib/openssh/sftp-server",
                 "/usr/libexec/openssh/sftp-server",
             )

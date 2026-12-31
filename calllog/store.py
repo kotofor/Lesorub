@@ -23,6 +23,11 @@ class ImportCounts(NamedTuple):
 @contextmanager
 def connection(db):
     with closing(sqlite3.connect(db, timeout=30)) as conn:
+        # The journal owns its schema and never attaches other databases.
+        conn.setlimit(sqlite3.SQLITE_LIMIT_ATTACHED, 0)
+        if hasattr(sqlite3, "SQLITE_DBCONFIG_DEFENSIVE"):
+            conn.setconfig(sqlite3.SQLITE_DBCONFIG_DEFENSIVE, True)
+        conn.execute("PRAGMA trusted_schema=OFF")
         conn.row_factory = sqlite3.Row
         conn.create_function("loss_pct", 2, loss_percent, deterministic=True)
         conn.create_function("cmr_grade", 4, report_grade, deterministic=True)

@@ -40,6 +40,9 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(versions, [project["version"]])
         expected = f"Lesorub {project['version']}"
         self.assertIn(f"**{expected}**", (self.root / "README.md").read_text(encoding="utf-8"))
+        changes = (self.root / "CHANGELOG.md").read_text(encoding="utf-8")
+        latest = next(line for line in changes.splitlines() if line.startswith("## "))
+        self.assertEqual(latest, f"## {project['version']}")
         db = self.root / "unused.sqlite3"
         output = subprocess.check_output(
             [sys.executable, "-B", "-m", "calllog", "--version"],

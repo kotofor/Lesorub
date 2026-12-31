@@ -72,22 +72,46 @@ jobs:
           docker compose config --quiet
           # Reproduce the permissions of a clone created with umask 077.
           chmod -R go-rwx calllog examples LICENSE pyproject.toml
-          docker compose build --pull
+          docker compose build --pull --no-cache
           docker compose up --no-build --wait --wait-timeout 90
           docker tag "$(docker compose images -q calllog)" "lesorub-ci:$LESORUB_VARIANT"
           docker compose exec -T calllog /app/.venv/bin/python -m calllog --version
-      - name: Check SFTP availability and import synthetic calls and measurements
+      - name: Check runtime packages, privileges and storage
         run: |
           docker compose exec -T calllog /app/.venv/bin/python - "$LESORUB_VARIANT" <<'PY'
-          import shutil, sys
-          assert bool(shutil.which("sftp")) == (sys.argv[1] == "full")
+          import os, pwd, shutil, sys
+          from pathlib import Path
+          from zoneinfo import ZoneInfo
+
+          assert os.getuid() == os.getgid() == 10001
+          assert Path.home() == Path(pwd.getpwuid(10001).pw_dir) == Path("/var/lib/calllog")
+          assert ZoneInfo("Europe/Moscow")
+          for tool in ("sftp", "ssh"):
+              assert bool(shutil.which(tool)) == (sys.argv[1] == "full"), tool
+          for tool in ("sshd", "pip", "pip3", "uv"):
+              assert not shutil.which(tool), tool
+          assert os.statvfs("/app").f_flag & os.ST_RDONLY
+          assert os.access("/data/inbox", os.W_OK)
           PY
+      - name: Verify SQLite, local login and synthetic CDR and CMR
+        run: |
           docker compose exec -T calllog /app/.venv/bin/python -m calllog import-file examples/cdr_* examples/cmr_*
           docker compose exec -T calllog /app/.venv/bin/python - <<'PY'
-          import sqlite3
-          db = sqlite3.connect("file:/data/calls.sqlite3?mode=ro", uri=True)
-          assert db.execute("SELECT COUNT(*) FROM calls").fetchone() == (10,)
-          assert db.execute("SELECT COUNT(*), COUNT(call_id), COUNT(DISTINCT call_id) FROM cmrs").fetchone() == (9, 9, 7)
+          import secrets
+          from pathlib import Path
+          from calllog import auth
+          from calllog.store import connection
+
+          db = Path("/data/calls.sqlite3")
+          with connection(db) as conn:
+              assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+              assert conn.execute("PRAGMA trusted_schema").fetchone()[0] == 0
+              assert conn.execute("SELECT COUNT(*) FROM calls").fetchone()[0] == 10
+              counts = conn.execute("SELECT COUNT(*), COUNT(call_id), COUNT(DISTINCT call_id) FROM cmrs")
+              assert tuple(counts.fetchone()) == (9, 9, 7)
+          password = secrets.token_urlsafe(24)
+          auth.add_user(db, "ci-demo", password)
+          assert auth.current_user(db, auth.login(db, "ci-demo", password)) == "ci-demo"
           PY
       - name: Check health and unauthenticated access without following redirects
         shell: bash
@@ -130,7 +154,7 @@ jobs:
           path: ${{ runner.temp }}/lesorub-findings.json
           key: grype-v1-${{ matrix.variant }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: grype-v1-${{ matrix.variant }}-
-      - name: Report High and Critical findings and fail on available fixes
+      - name: Report all findings and fail on fixable High or Critical advisories
         env:
           REPORT: ${{ steps.grype.outputs.json }}
         run: python3 -I -B tools/image_report.py "$REPORT" "$RUNNER_TEMP/lesorub-findings.json"

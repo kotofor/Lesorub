@@ -18,6 +18,7 @@
 !/.github/dependabot.yml
 !/.github/workflows/ci.yml
 !/.gitignore
+!/CHANGELOG.md
 !/DOCKER.md
 !/Dockerfile
 !/LICENSE
