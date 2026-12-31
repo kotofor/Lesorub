@@ -16,11 +16,24 @@ from .store import FileChanged, InvalidCDR, already_seen, connection, file_stamp
 LOG = logging.getLogger(__name__)
 SETTLE_SECONDS = 30
 SFTP_TIMEOUT = 300
+SFTP_RETRY_DELAYS = (1, 2)
+IGNORED_SUFFIXES = (
+    ".part",
+    ".partial",
+    ".tmp",
+    ".filepart",
+    ".download",
+    ".crdownload",
+    ".incomplete",
+    ".upload",
+    ".gz",
+    ".zip",
+)
 
 
 def cucm_name(name):
     return bool(re.fullmatch(r"c[dm]r_[\w.-]+", name, re.IGNORECASE)) and not name.lower().endswith(
-        (".part", ".partial", ".tmp", ".gz", ".zip")
+        IGNORED_SUFFIXES
     )
 
 
@@ -62,6 +75,41 @@ def listed_files(listing):
             yield name, (int(parts[4]), " ".join(parts[4:8]))
 
 
+def sftp_error(stderr):
+    # OpenSSH can append "Connection closed" even after refusing a host key or login.
+    # LC_ALL=C in batch() keeps its diagnostics independent of the host locale.
+    text = stderr.casefold()
+    permanent = (
+        "permission denied",
+        "authentication failed",
+        "authentication failures",
+        "host key",
+        "identification has changed",
+        "bad configuration",
+        "bad owner or permissions",
+        "no matching",
+    )
+    temporary = (
+        "connection closed",
+        "closed by remote host",
+        "connection reset",
+        "connection refused",
+        "connection timed out",
+        "operation timed out",
+        "broken pipe",
+        "lost connection",
+        "no route to host",
+        "network is unreachable",
+        "temporary failure in name resolution",
+        "timeout, server",
+    )
+    # Keep terminal control sequences and multi-line diagnostics out of the log.
+    message = "".join(c if c.isprintable() else " " for c in stderr[:512]).strip()
+    if not any(s in text for s in permanent) and any(s in text for s in temporary):
+        return ConnectionError(message)
+    return OSError(message or "ошибка сеанса SFTP")
+
+
 class SftpSource:
     def __init__(self, host, directory, command=None):
         if not re.fullmatch(r"(?:\w[\w.-]*@)?\w[\w.-]*", host):
@@ -82,6 +130,9 @@ class SftpSource:
             "-oClearAllForwardings=yes",
             "-oControlPath=none",
             "-oConnectTimeout=10",
+            "-oConnectionAttempts=1",
+            "-oServerAliveInterval=15",
+            "-oServerAliveCountMax=3",
             "-b",
             "-",
             host,
@@ -113,9 +164,7 @@ class SftpSource:
                         payload = None
                         continue
                     if client.returncode:
-                        # SSH diagnostics can contain server-controlled terminal sequences.
-                        message = "".join(c if c.isprintable() else " " for c in stderr[:512]).strip()
-                        raise OSError(message or "ошибка сеанса SFTP")
+                        raise sftp_error(stderr)
                     return stdout
                 return ""
             finally:
@@ -127,15 +176,37 @@ class SftpSource:
 
     def collect(self, db, report, stop=None):
         stop = stop or Event()
-        if stop.is_set():
-            return
+        handled = set()
+        for attempt in range(len(SFTP_RETRY_DELAYS) + 1):
+            if stop.is_set():
+                return
+            try:
+                self._collect_once(db, report, stop, handled)
+                return
+            except ConnectionError, TimeoutError, subprocess.TimeoutExpired:
+                if stop.is_set():
+                    return
+                if attempt == len(SFTP_RETRY_DELAYS):
+                    raise
+                delay = SFTP_RETRY_DELAYS[attempt]
+                LOG.warning("SFTP: связь прервана, повторное подключение через %d с", delay)
+                if stop.wait(delay):
+                    return
+
+    def _collect_once(self, db, report, stop, handled):
+        # A broken transfer invalidates the batch. Relist and start with fresh local files.
         listing = self.batch(["@ls -ln"], stop)
         pending = []
         with connection(db) as conn:
             for name, (size, stamp) in listed_files(listing):
                 if stop.is_set():
                     return
-                if not already_seen(conn, self.source + name, stamp):
+                if name in handled:
+                    continue
+                if size == 0:
+                    report.pending += 1
+                    handled.add(name)
+                elif not already_seen(conn, self.source + name, stamp):
                     pending.append((name, size, stamp))
         for offset in range(0, len(pending), 64):
             if stop.is_set():
@@ -156,6 +227,7 @@ class SftpSource:
                         return
                     path = Path(tmp) / str(index)
                     self._load_download(db, report, path, name, (size, stamp), after.get(name))
+                    handled.add(name)
 
     def _load_download(self, db, report, path, name, before, after):
         size, stamp = before
